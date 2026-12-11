@@ -9,6 +9,7 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "build:local": "tauri build --bundles app --no-sign",
+    "build:signed": "tauri build --bundles app",
     "icons": "swift scripts/make-icons.swift",
     "release": "bash scripts/release.sh",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml"

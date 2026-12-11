@@ -1,13 +1,13 @@
-# Contributing to Brink
+# Contributing to Haffa
 
 Thanks for helping. A few things make reviews quick.
 
 ## Before you start
 
 - **Bugs:** open an issue with your Mac model, macOS version and what you did. If it's about
-  levels, a monitor or media, attach `~/Library/Logs/in.zerowing.brink/brink.log`. It records
+  levels, a monitor or media, attach `~/Library/Logs/tech.mujtahid.haffa/haffa.log`. It records
   which route each change took.
-- **New gestures or features:** open an issue or a discussion first. Brink tries to stay small:
+- **New gestures or features:** open an issue or a discussion first. Haffa tries to stay small:
   a few gestures that are easy to remember and don't get in the way of normal trackpad use.
   Something that fires by accident during ordinary clicking or scrolling won't be merged, however
   useful it is.
