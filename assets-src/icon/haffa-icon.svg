@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Haffa (حافة, "edge") app icon. Source of truth: scripts/make-icons.swift renders every
+       PNG/ICNS from this file. Geometry follows the macOS icon grid: an 824px body, centred,
+       with a 186px corner radius. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14857A"/>
+      <stop offset="1" stop-color="#0B3F3B"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE8A3"/>
+      <stop offset="1" stop-color="#F5B83D"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="185.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="3"/>
+  <!-- Rising level bars that run up to the edge. -->
+  <rect x="262" y="586" width="92" height="160" rx="46" fill="#FFFFFF" fill-opacity="0.55"/>
+  <rect x="398" y="490" width="92" height="256" rx="46" fill="#FFFFFF" fill-opacity="0.72"/>
+  <rect x="534" y="394" width="92" height="352" rx="46" fill="#FFFFFF" fill-opacity="0.9"/>
+  <!-- The edge itself. -->
+  <rect x="700" y="262" width="62" height="500" rx="31" fill="url(#edge)"/>
+</svg>
