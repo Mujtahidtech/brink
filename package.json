@@ -1,15 +1,16 @@
 {
-  "name": "brink",
+  "name": "haffa",
   "private": true,
   "version": "1.0.11",
   "description": "Turn your MacBook trackpad edges into volume and brightness controls",
   "license": "GPL-3.0-only",
-  "repository": "github:MuhammadaliMS/brink",
+  "repository": "github:Mujtahidtech/brink",
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:local": "tauri build --bundles app --no-sign -c '{\"bundle\":{\"createUpdaterArtifacts\":false}}'",
-    "icons": "python3 scripts/make-icons.py && tauri icon src-tauri/icons/source.png",
+    "build:local": "tauri build --bundles app --no-sign",
+    "build:signed": "tauri build --bundles app",
+    "icons": "swift scripts/make-icons.swift",
     "release": "bash scripts/release.sh",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml"
   },

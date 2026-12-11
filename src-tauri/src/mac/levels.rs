@@ -1,5 +1,5 @@
 //! Sets volume, display brightness and the keyboard light directly, instead of pressing the
-//! media keys. macOS then shows no HUD of its own, and Brink shows one with the exact
+//! media keys. macOS then shows no HUD of its own, and Haffa shows one with the exact
 //! percentage (no macOS version puts a number in its HUD). Anything that can't be set this way
 //! returns `None`, and the caller falls back to pressing the key.
 
@@ -40,15 +40,15 @@ pub fn next(cur: f32, up: bool, quarter: bool) -> f32 {
     ((if up { at + 1.0 } else { at - 1.0 }) / n).clamp(0.0, 1.0)
 }
 
-/// `direct`: set levels directly (Brink's HUD). `monitors`: DDC/CI for external monitors.
+/// `direct`: set levels directly (Haffa's HUD). `monitors`: DDC/CI for external monitors.
 /// With `direct` off only an external monitor is handled here (the keys can't reach it).
 /// What became of one step.
 pub enum Outcome {
-    /// Brink set it: show this.
+    /// Haffa set it: show this.
     Shown(Hud),
     /// Sent to BetterDisplay; the HUD follows when it reports the new level.
     Later,
-    /// Not Brink's to set: press the key.
+    /// Not Haffa's to set: press the key.
     Key,
 }
 
@@ -76,7 +76,7 @@ fn log_route(key: Key, route: &str) {
     let line = format!("{key:?}: {what}");
     let mut last = LAST.lock();
     if *last != line {
-        log::info!("brink: level {key:?} {route}");
+        log::info!("haffa: level {key:?} {route}");
         *last = line;
     }
 }
@@ -218,7 +218,7 @@ fn brightness_inner(up: bool, quarter: bool, direct: bool, monitors: bool) -> Re
         let builtin = unsafe { CGDisplayIsBuiltin(d) != 0 };
         if !builtin && !can(d) {
             // BetterDisplay first when it runs: it already drives this monitor, and keeps the level
-            // its keyboard keys use. Brink's own DDC (beta) only when it doesn't.
+            // its keyboard keys use. Haffa's own DDC (beta) only when it doesn't.
             if super::betterdisplay::running() {
                 super::betterdisplay::step_brightness(d, up, quarter);
                 return Err(Outcome::Later);
@@ -231,7 +231,7 @@ fn brightness_inner(up: bool, quarter: bool, direct: bool, monitors: bool) -> Re
                     return Ok(Hud { kind: Kind::Monitor, level, muted: false, secs: 0.0 });
                 }
             }
-            // A monitor Brink can't reach: press the key, so a monitor app (MonitorControl)
+            // A monitor Haffa can't reach: press the key, so a monitor app (MonitorControl)
             // changes the screen you're looking at, not the built-in one.
             return Err(Outcome::Key);
         } else if direct {

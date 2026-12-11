@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Brink doesn't work as it should
+description: Something in Haffa doesn't work as it should
 labels: [bug]
 body:
   - type: textarea
@@ -12,7 +12,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Brink version
+      label: Haffa version
       description: In the panel's Settings, or the menu bar menu.
       placeholder: "1.0.10"
     validations:
@@ -33,5 +33,5 @@ body:
     id: log
     attributes:
       label: Log
-      description: For levels, monitors or media, paste the end of `~/Library/Logs/in.zerowing.brink/brink.log`.
+      description: For levels, monitors or media, paste the end of `~/Library/Logs/tech.mujtahid.haffa/haffa.log`.
       render: text

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Brink</title>
+  <title>Haffa</title>
   <link rel="stylesheet" href="styles.css" />
   <script type="module" src="vendor/liquid-glass.js"></script>
 </head>
@@ -15,7 +15,7 @@
     <!-- ================= MAIN ================= -->
     <section class="view" id="view-main">
       <header class="top">
-        <div class="word"><span class="logo"></span>Brink</div>
+        <div class="word"><span class="logo"></span>Haffa</div>
         <div class="chip" id="status" data-g><i></i><span>Ready</span></div>
       </header>
 
@@ -25,7 +25,7 @@
           <div class="num">1</div>
           <div class="txt">
             <b>Allow Accessibility</b>
-            <span>So Brink can press the volume and brightness keys for you and hold the pointer still.</span>
+            <span>So Haffa can press the volume and brightness keys for you and hold the pointer still.</span>
             <button class="pill-btn" data-action="access">Open System Settings</button>
           </div>
         </div>
@@ -104,10 +104,9 @@
 
       <footer class="foot">
         <button class="round" data-g data-action="settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
-        <span class="update" id="update-pill" hidden data-action="restart">Restart to update</span>
         <span class="spacer"></span>
         <button class="round" data-g data-action="more" title="More"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="18" cy="12" r="1.2" fill="currentColor"/></svg></button>
-        <button class="round" data-g data-action="quit" title="Quit Brink"><svg viewBox="0 0 24 24"><path d="M12 4v7"/><path d="M7 6.8a7 7 0 1 0 10 0"/></svg></button>
+        <button class="round" data-g data-action="quit" title="Quit Haffa"><svg viewBox="0 0 24 24"><path d="M12 4v7"/><path d="M7 6.8a7 7 0 1 0 10 0"/></svg></button>
       </footer>
     </section>
 
@@ -140,7 +139,7 @@
 
       <h6>Levels</h6>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Show the percentage</b><span>Brink's glass HUD instead of macOS's</span></div><input type="checkbox" class="switch" data-key="levelHud" /></label>
+        <label class="item"><div class="txt"><b>Show the percentage</b><span>Haffa's glass HUD instead of macOS's</span></div><input type="checkbox" class="switch" data-key="levelHud" /></label>
         <label class="item"><div class="txt"><b>Monitor brightness</b><span>Sets an external monitor's brightness directly (DDC/CI) when the pointer is on it</span></div><input type="checkbox" class="switch" data-key="monitorBrightness" /></label>
       </div>
 
@@ -181,15 +180,20 @@
           <div class="seg" data-key="appearance"><button data-value="light">Light</button><button data-value="dark">Dark</button></div></div>
         <label class="item"><div class="txt"><b>Open at login</b></div><input type="checkbox" class="switch" data-key="openAtLogin" /></label>
       </div>
+
+      <h6>About</h6>
+      <div class="card list" id="about">
+        <div class="item"><div class="txt"><b>Haffa</b><span>Copyright © 2026 Mujtahid Tech. Based on Brink by MuhammadaliMS.</span>
+          <span>Free software under the GNU General Public License v3. It comes with absolutely no warranty. Haffa makes no network requests.</span></div></div>
+        <div class="item links"><button data-action="license">License (GPL-3.0)</button><button data-action="source">Source code</button></div>
+      </div>
       </div>
     </section>
 
     <div class="menu" id="menu" hidden>
-      <button data-action="update">Check for Updates…</button>
-      <button data-action="enabled" id="menu-enabled">Pause Brink</button>
-      <button data-action="site">Brink Website</button>
+      <button data-action="enabled" id="menu-enabled">Pause Haffa</button>
       <hr />
-      <button data-action="quit">Quit Brink</button>
+      <button data-action="quit">Quit Haffa</button>
     </div>
     <div class="toast" id="toast" hidden></div>
     <i class="rim" aria-hidden="true"></i>

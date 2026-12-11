@@ -1,4 +1,4 @@
-// Brink panel. Runs inside the Tauri popover; in a plain browser it falls back to a mock
+// Haffa panel. Runs inside the Tauri popover; in a plain browser it falls back to a mock
 // backend so the panel can be previewed (and embedded on the website).
 const T = window.__TAURI__;
 const mock = !T;
@@ -17,7 +17,6 @@ const mockState = {
   levels: { volume: 0.62, brightness: 0.48, muted: false },
   trusted: true,
   version: "1.0.0",
-  update: null,
 };
 
 const listeners = {};
@@ -43,8 +42,8 @@ const api = {
     return Promise.resolve();
   },
 };
-// Lets a host page (the website demo) drive the mock: brink.emit("brink://edge", {...}).
-window.brink = {
+// Lets a host page (the website demo) drive the mock: haffa.emit("haffa://edge", {...}).
+window.haffa = {
   emit: (ev, p) => (listeners[ev] || []).forEach((f) => f(p)),
   setLevels: (l) => {
     Object.assign(mockState.levels, l);
@@ -163,7 +162,7 @@ function renderControls() {
   });
   $('.tile[data-tile="quickMute"]').classList.toggle("on", anyCorner(s));
   $('.tile[data-tile="quickMute"]').classList.toggle("open", editingCorners);
-  $("#menu-enabled").textContent = s.enabled ? "Pause Brink" : "Resume Brink";
+  $("#menu-enabled").textContent = s.enabled ? "Pause Haffa" : "Resume Haffa";
   $("#cheats-title").classList.toggle("off", !s.windowGestures);
   $("#cheats-dock").classList.toggle("off", !s.dockGestures);
   $$(".cc-slider").forEach(paintSlider);
@@ -187,7 +186,6 @@ function renderStatus() {
   $("#guide").hidden = state.trusted && state.settings.onboarded;
   $("#step-access").classList.toggle("done", state.trusted);
   $("#step-slide").classList.toggle("waiting", !state.trusted);
-  $("#update-pill").hidden = !state.update;
   $("#version").textContent = `Version ${state.version}`;
 }
 
@@ -227,7 +225,7 @@ async function loadWallpaper() {
     await img.decode();
     wallpaper = img;
   } catch (e) {
-    console.warn("brink: no wallpaper backdrop", e);
+    console.warn("haffa: no wallpaper backdrop", e);
   }
 }
 
@@ -527,23 +525,10 @@ document.addEventListener("click", async (e) => {
     case "more": menu.hidden = !menu.hidden; return;
     case "quit": return api.invoke("quit");
     case "access": return api.invoke("request_access");
-    case "site": return api.invoke("open_url", { url: "https://zerowing.in/brink/" });
-    case "restart": return api.invoke("restart");
+    // Opened in the browser only when clicked. Haffa itself never goes online.
+    case "source": return api.invoke("open_url", { url: "https://github.com/Mujtahidtech/brink" });
+    case "license": return api.invoke("open_url", { url: "https://github.com/Mujtahidtech/brink/blob/main/LICENSE" });
     case "enabled": return patch({ enabled: !state.settings.enabled });
-    case "update": {
-      toast("Checking for updates…", 15000);
-      try {
-        const v = await api.invoke("check_update");
-        if (v) {
-          state.update = v;
-          renderStatus();
-          toast(`Brink ${v} is ready. Restart to update.`);
-        } else toast("You’re up to date.");
-      } catch (err) {
-        console.error(err);
-        toast("Couldn’t check for updates.");
-      }
-    }
   }
 });
 
@@ -600,15 +585,15 @@ async function boot() {
   placementInfo = await api.invoke("placement");
   await loadWallpaper();
   paintBackdrop();
-  api.listen("brink://placement", (p) => {
+  api.listen("haffa://placement", (p) => {
     const moved = !placementInfo || Math.abs(p.x - placementInfo.x) > 1 || Math.abs(p.y - placementInfo.y) > 1;
     placementInfo = p;
     if (moved) paintBackdrop();
   });
 
-  api.listen("brink://levels", onLevels);
-  api.listen("brink://corner", flashCorner);
-  api.listen("brink://edge", (c) => {
+  api.listen("haffa://levels", onLevels);
+  api.listen("haffa://corner", flashCorner);
+  api.listen("haffa://edge", (c) => {
     live = c;
     renderMirror();
     if (c) showReadout(c.control);
@@ -625,16 +610,12 @@ async function boot() {
       toast("That’s it. Every edge works the same way.");
     }
   });
-  api.listen("brink://trusted", () => {
+  api.listen("haffa://trusted", () => {
     state.trusted = true;
     renderStatus();
     fit();
   });
-  api.listen("brink://update", (v) => {
-    state.update = v;
-    renderStatus();
-  });
-  api.listen("brink://visible", async (v) => {
+  api.listen("haffa://visible", async (v) => {
     visible = v;
     if (v) {
       state = await api.invoke("get_state");

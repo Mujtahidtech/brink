@@ -1,10 +1,10 @@
 //! Scrubbing what's playing from the bottom strip, through MediaRemote (the private framework
 //! behind the Now Playing widget).
 //!
-//! Since macOS 15.4 an app outside Apple can't read what's playing, so Brink asks a helper:
-//! /usr/bin/perl (an Apple platform binary, allowed to read it) loading Brink's
-//! libbrinknp.dylib (helper/nowplaying.m). Setting the position needs no such trick:
-//! MRMediaRemoteSetElapsedTime works from Brink itself, and Chrome, Safari, Music, Spotify...
+//! Since macOS 15.4 an app outside Apple can't read what's playing, so Haffa asks a helper:
+//! /usr/bin/perl (an Apple platform binary, allowed to read it) loading Haffa's
+//! libhaffanp.dylib (helper/nowplaying.m). Setting the position needs no such trick:
+//! MRMediaRemoteSetElapsedTime works from Haffa itself, and Chrome, Safari, Music, Spotify...
 //! honour it. (They don't all honour "skip ±N seconds": YouTube in Chrome ignores it.)
 //!
 //! A slide begins by reading where the playhead is and how long the item is; from then on the
@@ -40,7 +40,7 @@ fn remote() -> Option<&'static Remote> {
     R.get_or_init(|| unsafe {
         let lib = dlopen(c"/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote".as_ptr(), 2);
         if lib.is_null() {
-            log::warn!("brink: MediaRemote unavailable, no scrubbing");
+            log::warn!("haffa: MediaRemote unavailable, no scrubbing");
             return None;
         }
         let f = |n: &std::ffi::CStr| {
@@ -67,15 +67,15 @@ static HELPER: Mutex<Option<Helper>> = Mutex::new(None);
 
 fn dylib() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    // Brink.app/Contents/MacOS/brink -> Contents/Frameworks; `cargo run` uses the source copy.
-    let bundled = exe.parent()?.parent()?.join("Frameworks/libbrinknp.dylib");
-    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("helper/libbrinknp.dylib");
+    // Haffa.app/Contents/MacOS/haffa -> Contents/Frameworks; `cargo run` uses the source copy.
+    let bundled = exe.parent()?.parent()?.join("Frameworks/libhaffanp.dylib");
+    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("helper/libhaffanp.dylib");
     [bundled, dev].into_iter().find(|p| p.exists())
 }
 
 fn spawn() -> Option<Helper> {
     let lib = dylib()?;
-    let script = r#"use DynaLoader; my $l = DynaLoader::dl_load_file($ARGV[0], 0) or die DynaLoader::dl_error(); my $s = DynaLoader::dl_find_symbol($l, "brink_np_loop") or die "no symbol"; DynaLoader::dl_install_xsub("main::np", $s); np();"#;
+    let script = r#"use DynaLoader; my $l = DynaLoader::dl_load_file($ARGV[0], 0) or die DynaLoader::dl_error(); my $s = DynaLoader::dl_find_symbol($l, "haffa_np_loop") or die "no symbol"; DynaLoader::dl_install_xsub("main::np", $s); np();"#;
     let mut child = Command::new("/usr/bin/perl")
         .args(["-e", script])
         .arg(lib)
@@ -83,7 +83,7 @@ fn spawn() -> Option<Helper> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| log::warn!("brink: now-playing helper didn't start: {e}"))
+        .map_err(|e| log::warn!("haffa: now-playing helper didn't start: {e}"))
         .ok()?;
     let stdin = child.stdin.take()?;
     let out = BufReader::new(child.stdout.take()?);
@@ -138,7 +138,7 @@ fn anything_open() -> Option<bool> {
 pub fn when_something_is_open(send: impl FnOnce() + Send + 'static) {
     std::thread::spawn(move || {
         if anything_open() == Some(false) {
-            log::info!("brink: nothing in Now Playing, media command skipped");
+            log::info!("haffa: nothing in Now Playing, media command skipped");
         } else {
             send();
         }
@@ -180,7 +180,7 @@ fn worker() -> &'static Mutex<Sender<Msg>> {
     W.get_or_init(|| {
         let (tx, rx) = channel::<Msg>();
         std::thread::Builder::new()
-            .name("brink-scrub".into())
+            .name("haffa-scrub".into())
             .spawn(move || {
                 let mut scrub: Option<Scrub> = None;
                 loop {
@@ -234,7 +234,7 @@ const BLIND_SPAN: f64 = 120.0;
 impl Scrub {
     fn begin() -> Scrub {
         let known = now_playing();
-        log::info!("brink: scrub from {known:?}");
+        log::info!("haffa: scrub from {known:?}");
         Scrub { known, moved: 0.0, sent: 0.0, sent_at: Instant::now() - Duration::from_secs(1) }
     }
 

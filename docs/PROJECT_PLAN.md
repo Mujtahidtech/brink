@@ -84,6 +84,16 @@ panel (NSGlassEffectView on macOS 26), Open at Login, auto-update
 7. Stats-free privacy page + reproducible builds + signed releases
    from GitHub Actions; Homebrew cask from day one.
 
+## Status (2026-12-12)
+
+- Slice 0: done (audit).
+- Slice 1: implemented on branch `slice-1/rebrand-haffa`, draft PR
+  Mujtahidtech/brink#1, awaiting Shadow's review and Mahmoud's «ادمج».
+  Product is now Haffa (حافة), bundle ID `tech.mujtahid.haffa`, updater
+  removed, new icon, About/NOTICE/licences, CI. Spec: docs/SLICE1_SPEC.md.
+- Decisions 1-3 below are settled (fork under GPL-3.0, name Haffa, repo
+  Mujtahidtech/brink for now). 4-5 are still open.
+
 ## Proposed slices (Claude implements, Shadow reviews, Mahmoud merges)
 
 - Slice 0 (audit, no code): clone upstream on the Mac, build unsigned,

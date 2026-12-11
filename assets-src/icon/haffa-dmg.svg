@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="800" viewBox="0 0 1320 800">
+  <!-- DMG window background at 2x (the window is 660x400; app at x=180, Applications at x=480, y=170). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F3F7F6"/>
+      <stop offset="1" stop-color="#DDE9E7"/>
+    </linearGradient>
+  </defs>
+  <rect width="1320" height="800" fill="url(#bg)"/>
+  <path d="M540 340 H770 M736 312 L772 340 L736 368" stroke="#0B3F3B" stroke-opacity="0.45" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="660" y="640" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40" font-weight="500" fill="#0B3F3B" fill-opacity="0.75">Drag Haffa to Applications</text>
+</svg>

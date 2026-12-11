@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -15,9 +16,6 @@ concurrency:
 jobs:
   check:
     runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: src-tauri
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -26,9 +24,47 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
       - name: Format
+        working-directory: src-tauri
         run: cargo fmt --check
       - name: Lint
+        working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
       - name: Test
-        run: cargo test --lib
+        run: pnpm test
+      - name: Build (unsigned app bundle)
+        run: pnpm build:local
+      - name: Check the bundle
+        run: |
+          app=src-tauri/target/release/bundle/macos/Haffa.app
+          id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")
+          name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$app/Contents/Info.plist")
+          echo "bundle id: $id, name: $name"
+          test "$id" = "tech.mujtahid.haffa"
+          test "$name" = "Haffa"
+          for f in icon.icns LICENSE NOTICE THIRD_PARTY_LICENSES.md LICENSE-liquid-glass; do
+            test -f "$app/Contents/Resources/$f" || { echo "missing $f"; exit 1; }
+          done
+      - name: No updater, no upstream endpoints
+        run: |
+          # Haffa makes no network requests: no updater plugin, key or endpoint may come back.
+          # The one allowed hit: the folder name Haffa reads once to migrate upstream Brink's settings.
+          if grep -rniE 'zerowing|updater|minisign|pubkey|brink-releases' \
+              src-tauri/src src-tauri/Cargo.toml src-tauri/tauri.conf.json src-tauri/capabilities ui/*.js ui/*.html package.json \
+              | grep -v 'LEGACY_SETTINGS_DIR: &str = "in.zerowing.brink"'; then
+            echo "::error::updater or upstream endpoint found in shipped code/config"
+            exit 1
+          fi
+          if grep -qE '^name = "(tauri-plugin-updater|tauri-plugin-process|minisign-verify)"' src-tauri/Cargo.lock; then
+            echo "::error::updater crate in Cargo.lock"
+            exit 1
+          fi

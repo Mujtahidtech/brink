@@ -1,4 +1,4 @@
-/* Brink panel. The panel is a <liquid-glass> scene: its backdrop is the wallpaper behind the
+/* Haffa panel. The panel is a <liquid-glass> scene: its backdrop is the wallpaper behind the
    panel, and every [glass] element is a ray-traced slab bending it. Without WebGL the same
    elements fall back to frosted CSS (the rules outside `.lg`). */
 :root {
@@ -239,8 +239,6 @@ liquid-glass[data-renderer="webgl"][data-ready] [glass] { background: transparen
 .round { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--sub); }
 .round:hover { color: var(--text); }
 .round svg { width: 14px; height: 14px; }
-.update { font-size: 11px; font-weight: 600; color: #fff; background: var(--signal); padding: 5px 11px; border-radius: 99px; }
-.update[hidden] { display: none; }
 
 /* ---------- settings ---------- */
 /* The list scrolls under a fixed header when it is taller than the screen allows. */
@@ -279,6 +277,9 @@ h6 { font-size: 11px; font-weight: 700; color: var(--sub); padding: 12px 6px 6px
 .cheats i.pinch + i.pinch { margin-left: -2px; }
 .cheats.off { opacity: 0.4; }
 .list + .list { margin-top: 8px; }
+#about .txt span + span { margin-top: 4px; }
+.item.links { gap: 8px; min-height: 0; }
+.item.links button { flex: 1; font: inherit; font-size: 11.5px; font-weight: 600; color: var(--text); background: var(--line); border: 0; border-radius: 8px; padding: 6px 8px; cursor: default; }
 .cheats .hint { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11px; line-height: 1.35; color: var(--sub); white-space: normal; }
 
 /* macOS 26 switch: capsule knob that swells into glass while pressed. */

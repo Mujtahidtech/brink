@@ -1,4 +1,4 @@
-// Shows where a window will land while two fingers swipe on it. Brink sends the spot (in
+// Shows where a window will land while two fingers swipe on it. Haffa sends the spot (in
 // points from this screen's top-left) and a label, or null to hide.
 const shape = document.getElementById("shape");
 const label = document.getElementById("label");
@@ -27,7 +27,7 @@ function render(v) {
   visible = true;
 }
 
-window.__TAURI__?.event.listen("brink://preview", (e) => render(e.payload));
+window.__TAURI__?.event.listen("haffa://preview", (e) => render(e.payload));
 
 // Browser preview: ?demo cycles through a few spots.
 if (location.search.includes("demo")) {

@@ -202,7 +202,7 @@ impl Engine {
         out.push(Effect::Edge(Some((control, at.clamp(0.0, 1.0)))));
     }
 
-    /// Reset (device list changed, Brink switched off).
+    /// Reset (device list changed, Haffa switched off).
     pub fn reset(&mut self) -> Vec<Effect> {
         let mut out = Vec::new();
         self.finish(&mut out);

@@ -1,4 +1,4 @@
-//! Everything Brink does to the system: media keys, haptics, pointer freeze, click guard.
+//! Everything Haffa does to the system: media keys, haptics, pointer freeze, click guard.
 #![allow(non_upper_case_globals)]
 
 use super::ffi::*;
@@ -260,16 +260,16 @@ fn held(ty: u32, event: CGEventRef) -> bool {
         && unsafe { CGEventGetIntegerValueField(event, MOMENTUM_PHASE) } != 0
 }
 
-/// What the event tap hands to the rest of Brink. Hooks run on the tap's thread and must
+/// What the event tap hands to the rest of Haffa. Hooks run on the tap's thread and must
 /// return quickly.
 pub enum Hook {
-    /// A Control-Option key; true when Brink used it (it is then swallowed).
+    /// A Control-Option key; true when Haffa used it (it is then swallowed).
     Key(u16),
     LeftDown(CGPoint),
     LeftUp,
 }
 static HOOK: std::sync::OnceLock<Box<dyn Fn(Hook) -> bool + Send + Sync>> = std::sync::OnceLock::new();
-/// Keys whose key-down Brink swallowed; their key-up goes too.
+/// Keys whose key-down Haffa swallowed; their key-up goes too.
 static SWALLOWED: Mutex<Vec<i64>> = Mutex::new(Vec::new());
 
 pub fn set_hook(f: impl Fn(Hook) -> bool + Send + Sync + 'static) {
@@ -337,7 +337,7 @@ extern "C" fn tap_callback(_proxy: CGEventTapProxy, ty: u32, event: CGEventRef, 
             if repeat {
                 return if SWALLOWED.lock().contains(&code) { std::ptr::null_mut() } else { event };
             }
-            // A fresh press: a key-up Brink was waiting for never came (Secure Input); forget it.
+            // A fresh press: a key-up Haffa was waiting for never came (Secure Input); forget it.
             SWALLOWED.lock().retain(|c| *c != code);
             let flags = CGEventGetFlags(event);
             let wanted = kCGEventFlagMaskControl | kCGEventFlagMaskAlternate;
@@ -365,7 +365,7 @@ pub fn install_event_tap() -> bool {
     allow_background_cursor_control();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name("brink-event-tap".into())
+        .name("haffa-event-tap".into())
         .spawn(move || unsafe {
             let mask: u64 = [
                 kCGEventLeftMouseDown,

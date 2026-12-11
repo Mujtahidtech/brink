@@ -1,6 +1,6 @@
 ## What this changes
 
-<!-- What was wrong or missing, and what Brink does now. Link the issue if there is one. -->
+<!-- What was wrong or missing, and what Haffa does now. Link the issue if there is one. -->
 
 ## How I tested it
 

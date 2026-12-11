@@ -126,7 +126,7 @@ pub fn wallpaper_jpeg() -> Option<Vec<u8>> {
         return None;
     }
     let stamp = format!("{}-{}", src.display(), meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs());
-    let cache = PathBuf::from(std::env::var_os("HOME")?).join("Library/Caches/in.zerowing.brink");
+    let cache = PathBuf::from(std::env::var_os("HOME")?).join("Library/Caches/tech.mujtahid.haffa");
     let _ = std::fs::create_dir_all(&cache);
     let jpg = cache.join("wallpaper.jpg");
     let key = cache.join("wallpaper.key");

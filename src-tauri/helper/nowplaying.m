@@ -1,11 +1,11 @@
-// Brink's Now Playing reader and remote. Since macOS 15.4 only Apple-signed processes may read what's
-// playing, so Brink runs this inside /usr/bin/perl (an Apple platform binary), which loads it
-// with DynaLoader and calls brink_np_loop. Each "get" line on stdin answers one JSON line:
+// Haffa's Now Playing reader and remote. Since macOS 15.4 only Apple-signed processes may read what's
+// playing, so Haffa runs this inside /usr/bin/perl (an Apple platform binary), which loads it
+// with DynaLoader and calls haffa_np_loop. Each "get" line on stdin answers one JSON line:
 // {"elapsed": seconds now, "duration": seconds, "rate": 0|1}; {"rate": 0|1} for something with no
 // length (a live stream); {} when no app is in Now Playing; {"unknown": true} when it didn't answer.
 // "set <seconds>" moves the playhead and "cmd <n>" sends a MediaRemote command (2 play/pause,
-// 4 next, 5 previous); neither answers. Commands go out from here too, not from Brink: what's
-// playing honours them from an Apple process. It exits when Brink closes stdin (Brink quit).
+// 4 next, 5 previous); neither answers. Commands go out from here too, not from Haffa: what's
+// playing honours them from an Apple process. It exits when Haffa closes stdin (Haffa quit).
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 #include <stdlib.h>
@@ -42,7 +42,7 @@ static NSString *answer(GetInfo info) {
   return [[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding];
 }
 
-void brink_np_loop(void) {
+void haffa_np_loop(void) {
   void *h = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
   GetInfo info = h ? (GetInfo)dlsym(h, "MRMediaRemoteGetNowPlayingInfo") : NULL;
   SetElapsed set = h ? (SetElapsed)dlsym(h, "MRMediaRemoteSetElapsedTime") : NULL;
