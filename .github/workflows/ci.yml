@@ -57,8 +57,10 @@ jobs:
       - name: No updater, no upstream endpoints
         run: |
           # Haffa makes no network requests: no updater plugin, key or endpoint may come back.
+          # The one allowed hit: the folder name Haffa reads once to migrate upstream Brink's settings.
           if grep -rniE 'zerowing|updater|minisign|pubkey|brink-releases' \
-              src-tauri/src src-tauri/Cargo.toml src-tauri/tauri.conf.json src-tauri/capabilities ui/*.js ui/*.html package.json; then
+              src-tauri/src src-tauri/Cargo.toml src-tauri/tauri.conf.json src-tauri/capabilities ui/*.js ui/*.html package.json \
+              | grep -v 'LEGACY_SETTINGS_DIR: &str = "in.zerowing.brink"'; then
             echo "::error::updater or upstream endpoint found in shipped code/config"
             exit 1
           fi
