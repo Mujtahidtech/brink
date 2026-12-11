@@ -67,8 +67,14 @@
   "bundle": {
     "active": true,
     "publisher": "Mujtahid Tech",
-    "copyright": "Copyright © 2026 Mujtahid Tech",
+    "copyright": "Copyright © 2026 Mujtahid Tech. Based on Brink by MuhammadaliMS. GPL-3.0, no warranty.",
     "category": "Utility",
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../NOTICE": "NOTICE",
+      "../THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md",
+      "../ui/vendor/LICENSE-liquid-glass": "LICENSE-liquid-glass"
+    },
     "shortDescription": "Slide along your trackpad edges to change volume and brightness.",
     "targets": [
       "app",

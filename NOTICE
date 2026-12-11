@@ -1,0 +1,22 @@
+Haffa (حافة)
+Copyright (C) 2026 Mujtahid Tech
+
+Haffa is a fork of Brink by MuhammadaliMS (https://github.com/MuhammadaliMS/brink),
+licensed under the GNU General Public License, version 3 only (GPL-3.0-only). Haffa is
+distributed under the same licence; see LICENSE. Source: https://github.com/Mujtahidtech/brink
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See the GNU General Public License for more details.
+
+"Brink" is the upstream author's name for their app. Haffa is not Brink, is not made or
+endorsed by its author, and ships none of Brink's name, icon or branding. Upstream history
+and attribution are kept in the git history and in this notice.
+
+Third-party components:
+- ui/vendor/liquid-glass.js: MIT licence, see ui/vendor/LICENSE-liquid-glass
+  (bundled in the app as LICENSE-liquid-glass).
+- Rust crates compiled into the app: listed with their licences in THIRD_PARTY_LICENSES.md
+  (bundled in the app). All are permissive or MPL-2.0, compatible with GPL-3.0.
+  Bundling each crate's full licence text (e.g. with cargo-about) is deferred to the release
+  pipeline slice: it needs a new build tool, which our rules require to be audited first.

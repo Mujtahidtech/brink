@@ -525,6 +525,9 @@ document.addEventListener("click", async (e) => {
     case "more": menu.hidden = !menu.hidden; return;
     case "quit": return api.invoke("quit");
     case "access": return api.invoke("request_access");
+    // Opened in the browser only when clicked. Haffa itself never goes online.
+    case "source": return api.invoke("open_url", { url: "https://github.com/Mujtahidtech/brink" });
+    case "license": return api.invoke("open_url", { url: "https://github.com/Mujtahidtech/brink/blob/main/LICENSE" });
     case "enabled": return patch({ enabled: !state.settings.enabled });
   }
 });
