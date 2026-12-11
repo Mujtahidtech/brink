@@ -121,7 +121,7 @@ impl Gamma {
         Some(Gamma { r, g, b })
     }
 
-    /// Shows the display at `factor` of its brightness. macOS puts the table back if Brink quits.
+    /// Shows the display at `factor` of its brightness. macOS puts the table back if Haffa quits.
     fn apply(&self, d: u32, factor: f32) {
         let scale = |t: &[f32]| t.iter().map(|v| v * factor).collect::<Vec<f32>>();
         let (r, g, b) = (scale(&self.r), scale(&self.g), scale(&self.b));
@@ -166,7 +166,7 @@ fn writer() -> &'static Mutex<Sender<Job>> {
     W.get_or_init(|| {
         let (tx, rx) = channel::<Job>();
         std::thread::Builder::new()
-            .name("brink-ddc".into())
+            .name("haffa-ddc".into())
             .spawn(move || {
                 while let Ok(mut job) = rx.recv() {
                     // A fast slide queues many levels: only the newest matters.
@@ -187,7 +187,7 @@ fn writer() -> &'static Mutex<Sender<Job>> {
 const STALE: Duration = Duration::from_secs(3);
 
 /// One brightness step on the monitor showing display `d`. Returns the new level 0..1, or None
-/// when Brink can't drive that monitor (no DDC/CI answer), so the caller presses the key.
+/// when Haffa can't drive that monitor (no DDC/CI answer), so the caller presses the key.
 pub fn step(d: u32, up: bool, quarter: bool) -> Option<f32> {
     let mut guard = STATE.lock();
     let st = guard.get_or_insert_with(State::default);
@@ -205,7 +205,7 @@ pub fn step(d: u32, up: bool, quarter: bool) -> Option<f32> {
             None if cached.is_some() => cached.map(|(c, m, _)| (c, m))?,
             // Never answered: this monitor doesn't speak DDC/CI (or has it switched off).
             None => {
-                log::info!("brink: ddc no answer from display {d}, using the key");
+                log::info!("haffa: ddc no answer from display {d}, using the key");
                 st.deaf.insert(d, Instant::now());
                 return None;
             }
@@ -278,7 +278,7 @@ fn refresh(st: &mut State) {
     if st.map.is_empty() && st.monitors.len() == 1 && externals.len() == 1 {
         st.map.insert(externals[0].0, 0);
     }
-    log::info!("brink: ddc monitors {} mapped {:?}", st.monitors.len(), st.map.keys().collect::<Vec<_>>());
+    log::info!("haffa: ddc monitors {} mapped {:?}", st.monitors.len(), st.map.keys().collect::<Vec<_>>());
 }
 
 /// Walks the IOService plane: each framebuffer's DisplayAttributes come just before the DCP AV

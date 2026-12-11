@@ -1,7 +1,7 @@
 //! BetterDisplay integration (betterdisplay.pro/guide/integration/third-party-apps).
 //!
 //! When BetterDisplay runs and an edge targets something only it controls (an external monitor's
-//! brightness, or a monitor's speakers), Brink asks BetterDisplay to make the change through its
+//! brightness, or a monitor's speakers), Haffa asks BetterDisplay to make the change through its
 //! request channel, then asks for the new level and shows it in the HUD. That keeps one level:
 //! BetterDisplay's own, which the keyboard keys also use. (Setting the Mac's volume for the
 //! monitor directly gave a second level the keys didn't know about, and pressing keys for
@@ -11,7 +11,7 @@
 //! `pro.betterdisplay.BetterDisplay.request` {"uuid","commands":["set"],"parameters":{...}} and
 //! `.response` {"uuid","result","payload"}. Parameter names are the CLI's, without hyphens.
 //! BetterDisplay's OSD broadcast (`.osd`, off unless "Dispatch OSD notifications" is on) is also
-//! shown when it follows one of Brink's own changes.
+//! shown when it follows one of Haffa's own changes.
 
 use super::ffi::{cfstr, CFStringRef};
 use super::levels::{Hud, Kind};
@@ -50,9 +50,9 @@ extern "C" {
     fn CFStringGetCString(s: *const c_void, buf: *mut c_char, size: isize, enc: u32) -> bool;
 }
 
-/// Deliver even while Brink isn't the active app (it never is: it lives in the menu bar).
+/// Deliver even while Haffa isn't the active app (it never is: it lives in the menu bar).
 const DELIVER_IMMEDIATELY: isize = 4;
-/// BetterDisplay's answer to one of Brink's key presses arrives well within this.
+/// BetterDisplay's answer to one of Haffa's key presses arrives well within this.
 const WINDOW_MS: u64 = 1200;
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -63,7 +63,7 @@ fn now_ms() -> u64 {
     T0.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1
 }
 
-/// Brink just pressed a level key it couldn't handle itself.
+/// Haffa just pressed a level key it couldn't handle itself.
 pub fn note_key() {
     LAST_KEY.store(now_ms(), Ordering::Relaxed);
 }
@@ -137,7 +137,7 @@ static PENDING: Mutex<Option<HashMap<String, Kind>>> = Mutex::new(None);
 
 fn send(commands: &[&str], parameters: serde_json::Value, answer: Option<Kind>) {
     static N: AtomicU64 = AtomicU64::new(0);
-    let uuid = format!("brink-{}-{}", now_ms(), N.fetch_add(1, Ordering::Relaxed));
+    let uuid = format!("haffa-{}-{}", now_ms(), N.fetch_add(1, Ordering::Relaxed));
     if let Some(kind) = answer {
         let mut p = PENDING.lock();
         let map = p.get_or_insert_with(HashMap::new);
@@ -147,7 +147,7 @@ fn send(commands: &[&str], parameters: serde_json::Value, answer: Option<Kind>) 
         map.insert(uuid.clone(), kind);
     }
     let json = serde_json::json!({ "uuid": uuid, "commands": commands, "parameters": parameters }).to_string();
-    log::info!("brink: betterdisplay request {json}");
+    log::info!("haffa: betterdisplay request {json}");
     unsafe {
         let center = CFNotificationCenterGetDistributedCenter();
         if center.is_null() {
@@ -201,8 +201,8 @@ struct Response {
 extern "C" fn on_response(_: Center, _: *mut c_void, _: CFStringRef, object: *const c_void, _: *const c_void) {
     let Some(json) = (unsafe { cf_string(object) }) else { return };
     let Ok(r) = serde_json::from_str::<Response>(&json) else { return };
-    let Some(uuid) = r.uuid.as_deref().filter(|u| u.starts_with("brink-")) else { return };
-    log::info!("brink: betterdisplay response {json}");
+    let Some(uuid) = r.uuid.as_deref().filter(|u| u.starts_with("haffa-")) else { return };
+    log::info!("haffa: betterdisplay response {json}");
     let Some(kind) = PENDING.lock().as_mut().and_then(|m| m.remove(uuid)) else { return };
     if r.result == Some(false) {
         return;

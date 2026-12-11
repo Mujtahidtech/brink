@@ -177,22 +177,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "brink"
-version = "1.0.11"
-dependencies = [
- "log",
- "objc2",
- "objc2-foundation",
- "parking_lot",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-log",
-]
-
-[[package]]
 name = "brotli"
 version = "8.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1294,6 +1278,22 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "haffa"
+version = "1.0.11"
+dependencies = [
+ "log",
+ "objc2",
+ "objc2-foundation",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-log",
 ]
 
 [[package]]

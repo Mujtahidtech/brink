@@ -1,4 +1,4 @@
-"""Draws Brink's app icon, menu bar glyph and DMG background.
+"""Draws Haffa's app icon, menu bar glyph and DMG background.
 
     python3 scripts/make-icons.py && npx tauri icon src-tauri/icons/source.png
 """
@@ -31,7 +31,7 @@ def rounded_mask(w, h, r, scale=4):
 
 
 def app_icon(size=1024):
-    """A trackpad outline whose right edge is lit, with a fingertip on it: the brink."""
+    """A trackpad outline whose right edge is lit, with a fingertip on it: the haffa."""
     k = 2  # supersampled
     W = size * k
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
@@ -125,7 +125,7 @@ def dmg_background():
         font = ImageFont.truetype("/System/Library/Fonts/SFNS.ttf", 30)
     except OSError:
         font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 30)
-    text = "Drag Brink to Applications"
+    text = "Drag Haffa to Applications"
     w = d.textbbox((0, 0), text, font=font)[2]
     d.text(((W - w) // 2, H - 140), text, fill=(70, 72, 76), font=font)
     img.save(os.path.join(ICONS, "dmg-background.png"), dpi=(144, 144))

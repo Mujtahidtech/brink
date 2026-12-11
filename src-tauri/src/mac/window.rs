@@ -1,8 +1,8 @@
-//! Window gestures on macOS, through the Accessibility API (which Brink already has).
+//! Window gestures on macOS, through the Accessibility API (which Haffa already has).
 //!
 //! Finds what is under the pointer when two fingers land (the top strip of a window, or an app
 //! in the Dock), previews where the window will go, and moves it there: fill the screen, a
-//! half, a quarter, the next display, back, or minimized. Brink remembers where it moved a
+//! half, a quarter, the next display, back, or minimized. Haffa remembers where it moved a
 //! window from, so swiping down puts it back, and which windows it put side by side, so
 //! dragging the edge between them resizes both. Control-Option shortcuts do the same to the
 //! focused window.
@@ -121,7 +121,7 @@ enum Target {
 
 /// What was under the pointer when the gesture began.
 static TARGET: Mutex<Option<Target>> = Mutex::new(None);
-/// Windows Brink moved: (window, where it was, where Brink put it).
+/// Windows Haffa moved: (window, where it was, where Haffa put it).
 static MOVED: Mutex<Vec<(Win, Rect, Rect)>> = Mutex::new(Vec::new());
 
 fn attr(el: AXUIElementRef, name: &str) -> Option<CFTypeRef> {
@@ -265,7 +265,7 @@ pub fn probe() -> Option<Zone> {
     objc2::rc::autoreleasepool(|_| probe_at(pointer()))
 }
 
-/// Brink's Accessibility calls give up on an app that doesn't answer within this long, so a
+/// Haffa's Accessibility calls give up on an app that doesn't answer within this long, so a
 /// hung app under the pointer can't stall the trackpad. (Set on the system-wide element, it
 /// applies to every call.)
 const AX_TIMEOUT: f32 = 0.25;
@@ -384,19 +384,19 @@ fn beside(list: &[(Rect, Rect)], full: Rect, left: bool) -> Option<Rect> {
 #[derive(Clone, Copy, Debug)]
 enum Dest {
     Place(Rect),
-    /// Back to where it was before Brink moved it.
+    /// Back to where it was before Haffa moved it.
     Restore(Rect),
     Minimize,
     LeaveFullscreen,
 }
 
-/// What Brink knows about a window when a gesture starts.
+/// What Haffa knows about a window when a gesture starts.
 struct Ctx {
     w: Win,
     current: Rect,
     fullscreen: bool,
     screens: Vec<(Rect, Rect)>,
-    /// Where it was and where Brink put it, if Brink moved it and it is still there.
+    /// Where it was and where Haffa put it, if Haffa moved it and it is still there.
     placed: Option<(Rect, Rect)>,
 }
 
@@ -440,7 +440,7 @@ fn plan(c: &Ctx, action: Action) -> Option<(Dest, &'static str)> {
             (Rect { x: area.x + ((area.w - w) / 2.0).round(), y: area.y + ((area.h - h) / 2.0).round(), w, h }, "")
         }
     };
-    // The same move again on a window Brink put there takes it back.
+    // The same move again on a window Haffa put there takes it back.
     if c.current.near(&to) {
         if let Some(b) = back {
             return Some(b);
@@ -477,7 +477,7 @@ fn commit(c: &Ctx, dest: Dest) {
 fn act_on_window(shared: &Shared, w: Win, action: Action) {
     let Some(c) = context(shared, w) else { return };
     let Some((dest, _)) = plan(&c, action) else { return };
-    log::info!("brink: window {action:?} -> {dest:?}");
+    log::info!("haffa: window {action:?} -> {dest:?}");
     commit(&c, dest);
 }
 
@@ -540,7 +540,7 @@ fn launch(path: &str) {
 /// Dock icon: up shows the app's windows (or opens it), down hides them, left/right brings
 /// its next window forward.
 fn act_on_dock(path: String, action: Action) {
-    log::info!("brink: dock {action:?} {path}");
+    log::info!("haffa: dock {action:?} {path}");
     let Some(pid) = running_pid(&path) else {
         if action == Action::Swipe(Dir::Up) {
             launch(&path);
@@ -595,7 +595,7 @@ fn queue(job: impl FnOnce() + Send + 'static) {
     let tx = WORKER.get_or_init(|| {
         let (tx, rx) = mpsc::channel::<Job>();
         std::thread::Builder::new()
-            .name("brink-windows".into())
+            .name("haffa-windows".into())
             .spawn(move || {
                 for job in rx {
                     objc2::rc::autoreleasepool(|_| job());
@@ -716,7 +716,7 @@ fn show_preview(shared: &Shared, st: &mut PreviewState) {
     };
     let Some((full, _)) = screen_of(&c.screens, shape) else { return };
     let view = PreviewView { x: shape.x - full.x, y: shape.y - full.y, w: shape.w, h: shape.h, label, kind };
-    let _ = app.emit_to(PREVIEW, "brink://preview", Some(view));
+    let _ = app.emit_to(PREVIEW, "haffa://preview", Some(view));
     if st.shown_on != Some(full) {
         st.shown_on = Some(full);
         let primary_h = c.screens.first().map(|(f, _)| f.h).unwrap_or(0.0);
@@ -739,7 +739,7 @@ fn show_preview(shared: &Shared, st: &mut PreviewState) {
 
 fn hide_preview(shared: &Shared, st: &mut PreviewState) {
     let Some(app) = shared.app() else { return };
-    let _ = app.emit_to(PREVIEW, "brink://preview", None::<PreviewView>);
+    let _ = app.emit_to(PREVIEW, "haffa://preview", None::<PreviewView>);
     if st.shown_on.take().is_some() {
         let main = app.clone();
         let _ = main.run_on_main_thread(move || {
@@ -771,7 +771,7 @@ struct Divider {
     windows: Vec<(Win, Side)>,
 }
 
-/// The edge between windows Brink placed next to each other, if the press is on one.
+/// The edge between windows Haffa placed next to each other, if the press is on one.
 fn divider_at(p: CGPoint) -> Option<Divider> {
     let moved: Vec<(Win, Rect)> = MOVED.lock().iter().map(|(w, _, placed)| (w.clone(), *placed)).collect();
     for vertical in [true, false] {
@@ -820,7 +820,7 @@ fn edge_of(d: &Divider, r: &Rect, side: Side) -> f64 {
 /// Follows a drag on a divider: whichever window macOS is resizing leads, the windows on the
 /// other side (and its neighbours on the same side) follow.
 fn follow(mut d: Divider) {
-    // Only windows still where Brink put them.
+    // Only windows still where Haffa put them.
     let placed: Vec<(Win, Rect)> = MOVED.lock().iter().map(|(w, _, p)| (w.clone(), *p)).collect();
     d.windows.retain(|(w, _)| {
         let now = frame(w);
@@ -829,7 +829,7 @@ fn follow(mut d: Divider) {
     if !d.windows.iter().any(|(_, s)| *s == Side::Before) || !d.windows.iter().any(|(_, s)| *s == Side::After) {
         return;
     }
-    log::info!("brink: dragging a divider between {} windows", d.windows.len());
+    log::info!("haffa: dragging a divider between {} windows", d.windows.len());
     let edges = |frames: &[Option<Rect>]| -> Vec<Option<f64>> {
         d.windows.iter().zip(frames).map(|((_, side), f)| f.map(|f| edge_of(&d, &f, *side))).collect()
     };
@@ -883,7 +883,7 @@ pub fn start_dividers(shared: Arc<Shared>) {
         return;
     }
     std::thread::Builder::new()
-        .name("brink-dividers".into())
+        .name("haffa-dividers".into())
         .spawn(move || {
             for p in rx {
                 if !shared.settings.read().drag_dividers || !LEFT_DOWN.load(Ordering::Relaxed) {

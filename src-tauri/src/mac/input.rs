@@ -102,14 +102,14 @@ pub fn apply(shared: &Shared, effects: Vec<Effect>) {
                 use crate::engine::Key::*;
                 let level = matches!(key, VolumeUp | VolumeDown | BrightnessUp | BrightnessDown | KeyboardUp | KeyboardDown);
                 if !level {
-                    log::info!("brink: key {key:?}");
+                    log::info!("haffa: key {key:?}");
                 }
                 output::hide_pointer();
                 let (direct, monitors) = {
                     let s = shared.settings.read();
                     (s.level_hud, s.external_monitors)
                 };
-                // Set it directly and show Brink's HUD; anything that can't be set that way
+                // Set it directly and show Haffa's HUD; anything that can't be set that way
                 // gets the key, and macOS's HUD.
                 use super::levels::Outcome;
                 match if level { super::levels::step(key, quarter, direct, monitors) } else { Outcome::Key } {
@@ -147,9 +147,9 @@ pub fn apply(shared: &Shared, effects: Vec<Effect>) {
                 // A real click while that finger was down (a thumb pressing the trackpad's
                 // bottom edge): it was a click, not a tap on the player buttons.
                 if output::clicked_within(held + 0.05) {
-                    log::info!("brink: bottom tap was a click, ignored");
+                    log::info!("haffa: bottom tap was a click, ignored");
                 } else {
-                    log::info!("brink: bottom tap {key:?}");
+                    log::info!("haffa: bottom tap {key:?}");
                     super::media::button(key);
                 }
             }
@@ -209,7 +209,7 @@ fn attach(new: Vec<Device>) {
     }
     *devices = new;
     output::drop_actuators();
-    log::info!("brink: watching {} multitouch device(s)", devices.len());
+    log::info!("haffa: watching {} multitouch device(s)", devices.len());
 }
 
 fn ids(v: &[Device]) -> Vec<u64> {
@@ -222,14 +222,14 @@ fn ids(v: &[Device]) -> Vec<u64> {
 /// Magic Trackpad, sleep/wake), and a stopped device silently delivers nothing.
 pub fn start(shared: Arc<Shared>) -> bool {
     if multitouch().is_none() {
-        log::error!("brink: MultitouchSupport unavailable");
+        log::error!("haffa: MultitouchSupport unavailable");
         return false;
     }
     let _ = SHARED.set(shared.clone());
     attach(device_list());
     let ticker = shared.clone();
     std::thread::Builder::new()
-        .name("brink-tick".into())
+        .name("haffa-tick".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_millis(50));
             let s = ticker.settings.read().clone();
@@ -246,7 +246,7 @@ pub fn start(shared: Arc<Shared>) -> bool {
         })
         .ok();
     std::thread::Builder::new()
-        .name("brink-devices".into())
+        .name("haffa-devices".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(3));
             let fresh = device_list();

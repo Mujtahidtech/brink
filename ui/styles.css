@@ -1,4 +1,4 @@
-/* Brink panel. The panel is a <liquid-glass> scene: its backdrop is the wallpaper behind the
+/* Haffa panel. The panel is a <liquid-glass> scene: its backdrop is the wallpaper behind the
    panel, and every [glass] element is a ray-traced slab bending it. Without WebGL the same
    elements fall back to frosted CSS (the rules outside `.lg`). */
 :root {

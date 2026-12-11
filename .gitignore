@@ -6,6 +6,6 @@ deploy/
 .DS_Store
 dist/
 *.codex.log
-src-tauri/helper/libbrinknp.dylib
+src-tauri/helper/libhaffanp.dylib
 launch/
 producthunt/

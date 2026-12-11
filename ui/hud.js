@@ -1,4 +1,4 @@
-// Brink's level HUD. Brink sends { kind, level 0..1, muted, secs } on every step.
+// Haffa's level HUD. Haffa sends { kind, level 0..1, muted, secs } on every step.
 const $ = (s) => document.querySelector(s);
 
 const ICONS = {
@@ -12,7 +12,7 @@ const ICONS = {
   scrub: '<svg viewBox="0 0 24 24"><path d="M8.5 6.5v11L18 12z"/></svg>',
 };
 
-// What the glass bends: a band of Brink's ribbons, picked per level (the image is 1024 x 1536).
+// What the glass bends: a band of Haffa's ribbons, picked per level (the image is 1024 x 1536).
 // Teal waves for sound, amber folds for light, orange for the keyboard; grey when muted.
 const BANDS = {
   volume: { y: 1270, grey: false },
@@ -131,7 +131,7 @@ function render(h) {
 // Ready every level's backdrop now, so the first slide never shows a blank pill.
 Object.keys(BANDS).forEach(backdropFor);
 
-window.__TAURI__?.event.listen("brink://hud", (e) => render(e.payload));
+window.__TAURI__?.event.listen("haffa://hud", (e) => render(e.payload));
 
 // Browser preview: hud.html?demo=volume&level=0.62[&muted]
 const q = new URLSearchParams(location.search);

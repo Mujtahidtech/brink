@@ -30,7 +30,7 @@ impl Shared {
         self.app.get().cloned()
     }
 
-    /// Brink's level HUD with the percentage.
+    /// Haffa's level HUD with the percentage.
     #[cfg(target_os = "macos")]
     pub fn show_hud(&self, h: mac::levels::Hud) {
         if let Some(app) = self.app.get() {
@@ -60,13 +60,13 @@ impl Shared {
         LAST.store(now, Ordering::Relaxed);
         if let Some(app) = self.app.get() {
             let payload = c.map(|(control, y)| serde_json::json!({ "control": control, "y": y }));
-            let _ = app.emit("brink://edge", payload);
+            let _ = app.emit("haffa://edge", payload);
         }
     }
 
     pub fn notify_corner(&self, k: engine::Corner) {
         if let Some(app) = self.app.get() {
-            let _ = app.emit("brink://corner", k);
+            let _ = app.emit("haffa://corner", k);
         }
     }
 
@@ -79,7 +79,7 @@ impl Shared {
         }
         LAST.store(now, Ordering::Relaxed);
         if let Some(app) = self.app.get() {
-            let _ = app.emit("brink://levels", levels());
+            let _ = app.emit("haffa://levels", levels());
         }
     }
 }
@@ -248,7 +248,7 @@ fn hide_panel(w: &WebviewWindow) {
         LAST_HIDE.store(ms(), Ordering::SeqCst);
     }
     let _ = w.hide();
-    let _ = w.emit("brink://visible", false);
+    let _ = w.emit("haffa://visible", false);
 }
 
 fn toggle_panel(app: &AppHandle, anchor: Option<tauri::Rect>) {
@@ -283,13 +283,13 @@ fn toggle_panel(app: &AppHandle, anchor: Option<tauri::Rect>) {
                 sh: m.size().height as f64 / ms,
             };
             *PLACEMENT.lock() = Some(p);
-            let _ = w.emit("brink://placement", p);
+            let _ = w.emit("haffa://placement", p);
         }
     }
     PANEL_OPEN.store(true, Ordering::SeqCst);
     let _ = w.show();
     let _ = w.set_focus();
-    let _ = w.emit("brink://visible", true);
+    let _ = w.emit("haffa://visible", true);
 }
 
 pub fn run() {
@@ -307,7 +307,7 @@ pub fn run() {
             tauri_plugin_log::Builder::new()
                 .clear_targets()
                 .level(log::LevelFilter::Info)
-                .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir { file_name: Some("brink".into()) }))
+                .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir { file_name: Some("haffa".into()) }))
                 .max_file_size(512 * 1024)
                 .build(),
         )
@@ -363,10 +363,10 @@ pub fn run() {
             }
 
             let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?;
-            TrayIconBuilder::with_id("brink")
+            TrayIconBuilder::with_id("haffa")
                 .icon(icon)
                 .icon_as_template(true)
-                .tooltip("Brink")
+                .tooltip("Haffa")
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
@@ -378,7 +378,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             {
                 if !mac::input::start(shared.clone()) {
-                    log::error!("brink: could not start trackpad input");
+                    log::error!("haffa: could not start trackpad input");
                 }
                 mac::window::start_dividers(shared.clone());
                 let hook = shared.clone();
@@ -387,8 +387,8 @@ pub fn run() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || loop {
                     if mac::system::trusted() && mac::output::install_event_tap() {
-                        log::info!("brink: accessibility granted, event tap installed");
-                        let _ = handle.emit("brink://trusted", true);
+                        log::info!("haffa: accessibility granted, event tap installed");
+                        let _ = handle.emit("haffa://trusted", true);
                         break;
                     }
                     std::thread::sleep(Duration::from_secs(2));
@@ -402,7 +402,7 @@ pub fn run() {
                     std::thread::sleep(Duration::from_millis(700));
                     let h2 = handle.clone();
                     let _ = handle.run_on_main_thread(move || {
-                        let anchor = h2.tray_by_id("brink").and_then(|t| t.rect().ok().flatten());
+                        let anchor = h2.tray_by_id("haffa").and_then(|t| t.rect().ok().flatten());
                         toggle_panel(&h2, anchor);
                     });
                 });
@@ -411,7 +411,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Brink")
+        .expect("error while building Haffa")
         .run(|_app, event| {
             // Menu bar app: closing the panel never quits.
             if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {

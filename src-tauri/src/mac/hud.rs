@@ -1,6 +1,6 @@
-//! Brink's level HUD: a small glass pill with an icon, a bar and the percentage, shown at the
+//! Haffa's level HUD: a small glass pill with an icon, a bar and the percentage, shown at the
 //! bottom of the screen the pointer is on while an edge is being slid. The page (ui/hud.html) is a
-//! <liquid-glass> scene: a glass track and thumb over a band of Brink's ribbons. The window is clear.
+//! <liquid-glass> scene: a glass track and thumb over a band of Haffa's ribbons. The window is clear.
 
 use super::levels::Hud;
 use objc2::msg_send;
@@ -45,7 +45,7 @@ static HIDE_AT: AtomicU64 = AtomicU64::new(0);
 static HIDER: AtomicBool = AtomicBool::new(false);
 
 pub fn show(app: &AppHandle, h: Hud) {
-    let _ = app.emit_to(HUD, "brink://hud", h);
+    let _ = app.emit_to(HUD, "haffa://hud", h);
     HIDE_AT.store(now_ms() + LINGER_MS, Ordering::Relaxed);
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || place(&handle));
@@ -102,7 +102,7 @@ fn place(app: &AppHandle) {
             }
         }
         let Some(v) = visible else {
-            log::info!("brink: hud found no screen under the pointer ({:.0}, {:.0}) among {n}", mouse.x, mouse.y);
+            log::info!("haffa: hud found no screen under the pointer ({:.0}, {:.0}) among {n}", mouse.x, mouse.y);
             return;
         };
         // Which screen it lands on, once per move, so a log shows it on an external display too.
@@ -110,7 +110,7 @@ fn place(app: &AppHandle) {
         let at = (v.origin.x as i64, v.origin.y as i64);
         if *LAST.lock() != at {
             *LAST.lock() = at;
-            log::info!("brink: hud on screen at ({:.0}, {:.0}) {:.0}x{:.0} of {n}", v.origin.x, v.origin.y, v.size.width, v.size.height);
+            log::info!("haffa: hud on screen at ({:.0}, {:.0}) {:.0}x{:.0} of {n}", v.origin.x, v.origin.y, v.size.width, v.size.height);
         }
         let r = NSRect::new(NSPoint::new((v.origin.x + (v.size.width - W) / 2.0).round(), v.origin.y + 44.0), NSSize::new(W, H));
         let _: () = msg_send![w, setFrame: r, display: false];

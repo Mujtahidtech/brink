@@ -35,7 +35,7 @@ fn lookup(lib: &str, name: &str) -> *mut c_void {
 }
 
 pub fn run(a: CornerAction) {
-    log::info!("brink: corner {a:?}");
+    log::info!("haffa: corner {a:?}");
     std::thread::spawn(move || match a {
         CornerAction::MuteMic => toggle_mic(),
         CornerAction::MissionControl => dock("com.apple.expose.awake", "Mission Control"),
@@ -104,7 +104,7 @@ const SYSTEM_OBJECT: u32 = 1;
 const SCOPE_GLOBAL: u32 = fourcc(b"glob");
 const SCOPE_INPUT: u32 = fourcc(b"inpt");
 
-/// Input level before Brink muted a mic that has no mute switch of its own.
+/// Input level before Haffa muted a mic that has no mute switch of its own.
 static SAVED_LEVEL: parking_lot::Mutex<Option<(u32, f32)>> = parking_lot::Mutex::new(None);
 
 fn default_input() -> Option<u32> {
@@ -143,7 +143,7 @@ fn toggle_mic() {
     if unsafe { AudioObjectHasProperty(dev, &mute) } {
         if let Some(on) = get_u32(dev, &mute) {
             if set_raw(dev, &mute, &(if on != 0 { 0u32 } else { 1u32 })) {
-                log::info!("brink: microphone {}", if on != 0 { "on" } else { "muted" });
+                log::info!("haffa: microphone {}", if on != 0 { "on" } else { "muted" });
                 return;
             }
         }
@@ -160,7 +160,7 @@ fn toggle_mic() {
     let now = get_f32(dev, &addr(first)).unwrap_or(0.0);
     let mut saved = SAVED_LEVEL.lock();
     let level = if now <= 0.001 {
-        // Muted (by Brink or anyone): back to where it was, or a sensible level.
+        // Muted (by Haffa or anyone): back to where it was, or a sensible level.
         match saved.take() {
             Some((d, l)) if d == dev && l > 0.001 => l,
             _ => 0.75,
@@ -172,5 +172,5 @@ fn toggle_mic() {
     for e in elements {
         set_raw(dev, &addr(e), &level);
     }
-    log::info!("brink: microphone {}", if level > 0.0 { "on" } else { "muted" });
+    log::info!("haffa: microphone {}", if level > 0.0 { "on" } else { "muted" });
 }

@@ -12,12 +12,12 @@ fn main() {
     tauri_build::build()
 }
 
-/// helper/libbrinknp.dylib, for both architectures (the universal build lipo's only the main
+/// helper/libhaffanp.dylib, for both architectures (the universal build lipo's only the main
 /// binary, and bundles this one file as a framework). See helper/nowplaying.m.
 #[cfg(target_os = "macos")]
 fn build_now_playing_helper() {
     let src = "helper/nowplaying.m";
-    let out = "helper/libbrinknp.dylib";
+    let out = "helper/libhaffanp.dylib";
     println!("cargo:rerun-if-changed={src}");
     let fresh = std::fs::metadata(out)
         .and_then(|o| o.modified())
