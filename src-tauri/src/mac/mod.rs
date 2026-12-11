@@ -8,7 +8,6 @@ pub mod hud;
 pub mod input;
 pub mod levels;
 pub mod media;
-pub mod notify;
 pub mod output;
 pub mod system;
 pub mod window;

@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:local": "tauri build --bundles app --no-sign -c '{\"bundle\":{\"createUpdaterArtifacts\":false}}'",
+    "build:local": "tauri build --bundles app --no-sign",
     "icons": "python3 scripts/make-icons.py && tauri icon src-tauri/icons/source.png",
     "release": "bash scripts/release.sh",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml"

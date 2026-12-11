@@ -14,7 +14,6 @@ use std::time::{Duration, Instant};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Theme, WebviewWindow, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
-use tauri_plugin_updater::UpdaterExt;
 
 const PANEL: &str = "panel";
 
@@ -24,7 +23,6 @@ pub struct Shared {
     pub mouse_engine: Mutex<Engine>,
     pub windows: Mutex<windows::WindowGestures>,
     app: OnceLock<AppHandle>,
-    pending_update: Mutex<Option<String>>,
 }
 
 impl Shared {
@@ -119,7 +117,6 @@ struct AppState {
     levels: Levels,
     trusted: bool,
     version: String,
-    update: Option<String>,
 }
 
 #[tauri::command]
@@ -129,7 +126,6 @@ fn get_state(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>) -> AppState 
         levels: levels(),
         trusted: trusted(),
         version: app.package_info().version.to_string(),
-        update: shared.pending_update.lock().clone(),
     }
 }
 
@@ -239,39 +235,6 @@ fn quit(app: AppHandle) {
     app.exit(0);
 }
 
-/// Checks for an update and, if there is one, downloads and installs it in place. The new
-/// version runs after a restart (from the panel, the notification, or the next launch).
-/// `notify` posts a macOS notification for updates found in the background.
-async fn check_and_install(app: AppHandle, notify: bool) -> Result<Option<String>, String> {
-    let shared = app.state::<Arc<Shared>>().inner().clone();
-    if let Some(v) = shared.pending_update.lock().clone() {
-        return Ok(Some(v));
-    }
-    let updater = app.updater().map_err(|e| e.to_string())?;
-    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
-        return Ok(None);
-    };
-    let version = update.version.clone();
-    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
-    *shared.pending_update.lock() = Some(version.clone());
-    let _ = app.emit("brink://update", &version);
-    #[cfg(target_os = "macos")]
-    if notify {
-        mac::notify::update_ready(&version);
-    }
-    Ok(Some(version))
-}
-
-#[tauri::command]
-async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
-    check_and_install(app, false).await
-}
-
-#[tauri::command]
-fn restart(app: AppHandle) {
-    app.restart();
-}
-
 /// True when the panel sits on NSGlassEffectView (macOS 26), false for the older blur.
 static LAST_HIDE: AtomicU64 = AtomicU64::new(0);
 static PANEL_OPEN: AtomicBool = AtomicBool::new(false);
@@ -337,7 +300,6 @@ pub fn run() {
         mouse_engine: Mutex::new(Engine::new()),
         windows: Mutex::new(windows::WindowGestures::new()),
         app: OnceLock::new(),
-        pending_update: Mutex::new(None),
     });
 
     tauri::Builder::default()
@@ -349,8 +311,6 @@ pub fn run() {
                 .max_file_size(512 * 1024)
                 .build(),
         )
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .manage(shared.clone())
         .invoke_handler(tauri::generate_handler![
@@ -362,9 +322,7 @@ pub fn run() {
             request_access,
             open_url,
             set_panel_height,
-            quit,
-            check_update,
-            restart
+            quit
         ])
         .setup(move |app| {
             #[cfg(target_os = "macos")]
@@ -450,23 +408,6 @@ pub fn run() {
                 });
             }
 
-            // Self-installing updates: at launch, then daily. A notification says when one is
-            // ready; clicking it restarts into it.
-            #[cfg(target_os = "macos")]
-            {
-                let handle = app.handle().clone();
-                mac::notify::init(move || handle.restart());
-            }
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                loop {
-                    tokio::time::sleep(Duration::from_secs(20)).await;
-                    if let Err(e) = check_and_install(handle.clone(), true).await {
-                        log::warn!("update check: {e}");
-                    }
-                    tokio::time::sleep(Duration::from_secs(60 * 60 * 24)).await;
-                }
-            });
             Ok(())
         })
         .build(tauri::generate_context!())

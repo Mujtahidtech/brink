@@ -17,7 +17,6 @@ const mockState = {
   levels: { volume: 0.62, brightness: 0.48, muted: false },
   trusted: true,
   version: "1.0.0",
-  update: null,
 };
 
 const listeners = {};
@@ -187,7 +186,6 @@ function renderStatus() {
   $("#guide").hidden = state.trusted && state.settings.onboarded;
   $("#step-access").classList.toggle("done", state.trusted);
   $("#step-slide").classList.toggle("waiting", !state.trusted);
-  $("#update-pill").hidden = !state.update;
   $("#version").textContent = `Version ${state.version}`;
 }
 
@@ -527,23 +525,7 @@ document.addEventListener("click", async (e) => {
     case "more": menu.hidden = !menu.hidden; return;
     case "quit": return api.invoke("quit");
     case "access": return api.invoke("request_access");
-    case "site": return api.invoke("open_url", { url: "https://zerowing.in/brink/" });
-    case "restart": return api.invoke("restart");
     case "enabled": return patch({ enabled: !state.settings.enabled });
-    case "update": {
-      toast("Checking for updates…", 15000);
-      try {
-        const v = await api.invoke("check_update");
-        if (v) {
-          state.update = v;
-          renderStatus();
-          toast(`Brink ${v} is ready. Restart to update.`);
-        } else toast("You’re up to date.");
-      } catch (err) {
-        console.error(err);
-        toast("Couldn’t check for updates.");
-      }
-    }
   }
 });
 
@@ -629,10 +611,6 @@ async function boot() {
     state.trusted = true;
     renderStatus();
     fit();
-  });
-  api.listen("brink://update", (v) => {
-    state.update = v;
-    renderStatus();
   });
   api.listen("brink://visible", async (v) => {
     visible = v;
