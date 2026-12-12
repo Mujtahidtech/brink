@@ -356,6 +356,16 @@ extern "C" fn tap_callback(_proxy: CGEventTapProxy, ty: u32, event: CGEventRef, 
     }
 }
 
+/// macOS can leave the tap switched off after sleep. Switches it back on; true if it was off.
+pub fn revive_event_tap() -> bool {
+    let tap = TAP.load(Ordering::Relaxed) as CFMachPortRef;
+    if tap.is_null() || unsafe { CGEventTapIsEnabled(tap) } {
+        return false;
+    }
+    unsafe { CGEventTapEnable(tap, true) };
+    true
+}
+
 /// Installs the session event tap on its own run-loop thread. Needs Accessibility;
 /// returns false (and can be retried) when it is not granted yet.
 pub fn install_event_tap() -> bool {

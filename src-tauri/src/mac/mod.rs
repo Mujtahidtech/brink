@@ -12,3 +12,4 @@ pub mod media;
 pub mod output;
 pub mod system;
 pub mod window;
+pub mod workspace;

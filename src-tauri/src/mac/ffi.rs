@@ -75,6 +75,7 @@ pub struct Multitouch {
     pub is_builtin: Option<unsafe extern "C" fn(MTDeviceRef) -> bool>,
     pub get_device_id: Option<unsafe extern "C" fn(MTDeviceRef, *mut u64) -> i32>,
     pub get_family_id: Option<unsafe extern "C" fn(MTDeviceRef, *mut i32) -> i32>,
+    pub get_service: Option<unsafe extern "C" fn(MTDeviceRef) -> u32>,
     pub actuator_create: Option<unsafe extern "C" fn(u64) -> CFTypeRef>,
     pub actuator_open: Option<unsafe extern "C" fn(CFTypeRef) -> i32>,
     pub actuator_actuate: Option<unsafe extern "C" fn(CFTypeRef, i32, u32, f32, f32) -> i32>,
@@ -149,6 +150,7 @@ pub fn multitouch() -> Option<&'static Multitouch> {
             is_builtin: sym(lib, "MTDeviceIsBuiltIn"),
             get_device_id: sym(lib, "MTDeviceGetDeviceID"),
             get_family_id: sym(lib, "MTDeviceGetFamilyID"),
+            get_service: sym(lib, "MTDeviceGetService"),
             actuator_create: sym(lib, "MTActuatorCreateFromDeviceID"),
             actuator_open: sym(lib, "MTActuatorOpen"),
             actuator_actuate: sym(lib, "MTActuatorActuate"),
@@ -252,6 +254,8 @@ extern "C" {
         user: *mut c_void,
     ) -> CFMachPortRef;
     pub fn CGEventTapEnable(tap: CFMachPortRef, enable: bool);
+    pub fn CGEventTapIsEnabled(tap: CFMachPortRef) -> bool;
+    pub fn IORegistryEntryGetRegistryEntryID(entry: u32, id: *mut u64) -> i32;
 
     pub fn AXIsProcessTrusted() -> bool;
     pub fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> bool;
