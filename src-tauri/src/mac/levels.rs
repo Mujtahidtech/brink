@@ -4,11 +4,11 @@
 //! returns `None`, and the caller falls back to pressing the key.
 
 use super::ffi::*;
+use super::guard::Feature;
 use crate::engine::Key;
-use objc2::msg_send;
-use objc2::runtime::{AnyClass, AnyObject, Bool};
+use objc2::runtime::{AnyClass, AnyObject};
 use serde::Serialize;
-use std::ffi::c_void;
+use std::ffi::{c_void, CStr};
 use std::sync::OnceLock;
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
@@ -268,28 +268,33 @@ struct Keyboard {
 unsafe impl Send for Keyboard {}
 unsafe impl Sync for Keyboard {}
 
+/// Private class, so every call goes through the guard. Off: the illumination keys are pressed.
+static KEYBOARD: Feature = Feature::new("keyboard light control (CoreBrightness)");
+const GET: &CStr = c"brightnessForKeyboard:";
+const SET: &CStr = c"setBrightness:forKeyboard:";
+
 fn kbd() -> Option<&'static Keyboard> {
     static K: OnceLock<Option<Keyboard>> = OnceLock::new();
     K.get_or_init(|| unsafe {
-        let path = std::ffi::CString::new("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness").ok()?;
+        let path = c"/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness";
         if dlopen_now(path.as_ptr()).is_null() {
+            KEYBOARD.disable("the framework is missing");
             return None;
         }
-        let cls = AnyClass::get(c"KeyboardBrightnessClient")?;
-        let client: *mut AnyObject = msg_send![cls, new];
-        if client.is_null() {
+        let Some(cls) = AnyClass::get(c"KeyboardBrightnessClient") else {
+            KEYBOARD.disable("KeyboardBrightnessClient is missing");
+            return None;
+        };
+        let client = KEYBOARD.id(cls as *const AnyClass as *mut AnyObject, c"new")?;
+        KEYBOARD.needs(client, GET)?;
+        KEYBOARD.needs(client, SET)?;
+        let ids = KEYBOARD.id(client, c"copyKeyboardBacklightIDs")?;
+        // No backlit keyboard (a desktop Mac): nothing failed, there is just none to set.
+        if ids.is_null() || KEYBOARD.u64(ids, c"count")? == 0 {
             return None;
         }
-        let ids: *mut AnyObject = msg_send![client, copyKeyboardBacklightIDs];
-        if ids.is_null() {
-            return None;
-        }
-        let count: usize = msg_send![ids, count];
-        if count == 0 {
-            return None;
-        }
-        let first: *mut AnyObject = msg_send![ids, objectAtIndex: 0usize];
-        let id: u64 = msg_send![first, unsignedLongLongValue];
+        let first = KEYBOARD.id_at(ids, c"objectAtIndex:", 0)?;
+        let id = KEYBOARD.u64(first, c"unsignedLongLongValue")?;
         Some(Keyboard { client, id })
     })
     .as_ref()
@@ -297,15 +302,14 @@ fn kbd() -> Option<&'static Keyboard> {
 
 pub fn keyboard_level() -> Option<f32> {
     let k = kbd()?;
-    let v: f32 = unsafe { msg_send![k.client, brightnessForKeyboard: k.id] };
-    Some(v.clamp(0.0, 1.0))
+    unsafe { KEYBOARD.f32_for(k.client, GET, k.id) }.map(|v| v.clamp(0.0, 1.0))
 }
 
 fn keyboard(up: bool, quarter: bool) -> Option<Hud> {
     let k = kbd()?;
     let new = next(keyboard_level()?, up, quarter);
-    let ok: Bool = unsafe { msg_send![k.client, setBrightness: new, forKeyboard: k.id] };
-    ok.as_bool().then_some(Hud { kind: Kind::Keyboard, level: new, muted: false, secs: 0.0 })
+    let ok = unsafe { KEYBOARD.set_f32_for(k.client, SET, new, k.id) }?;
+    ok.then_some(Hud { kind: Kind::Keyboard, level: new, muted: false, secs: 0.0 })
 }
 
 #[cfg(test)]

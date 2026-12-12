@@ -202,11 +202,12 @@ impl Engine {
         out.push(Effect::Edge(Some((control, at.clamp(0.0, 1.0)))));
     }
 
-    /// Reset (device list changed, Haffa switched off).
+    /// Reset (device list changed, Mac slept). Back to how it started, so a tap from before
+    /// can't pair up with one after.
     pub fn reset(&mut self) -> Vec<Effect> {
         let mut out = Vec::new();
         self.finish(&mut out);
-        self.state = State::Idle;
+        *self = Self::new();
         out
     }
 
@@ -905,6 +906,46 @@ mod tests {
         let mut all = slide(&mut e, &s, 0.98, 0.2, 0.3);
         all.extend(e.tick(5.0, &s));
         assert_eq!(all.last(), Some(&Effect::Freeze(false)));
+    }
+
+    #[test]
+    fn reset_mid_slide_lets_go_once_and_ends_idle() {
+        let s = Settings::default();
+        let mut e = Engine::new();
+        slide(&mut e, &s, 0.98, 0.2, 0.3);
+        assert_eq!(e.reset(), [Effect::Edge(None), Effect::Freeze(false)]);
+        assert!(matches!(e.state, State::Idle));
+        assert!(e.reset().is_empty());
+        assert!(e.tick(5.0, &s).is_empty());
+    }
+
+    #[test]
+    fn reset_during_the_lost_finger_grace_ends_idle() {
+        let s = Settings::default();
+        let mut e = Engine::new();
+        slide(&mut e, &s, 0.98, 0.2, 0.4);
+        e.frame(&[], 0.30, Mods::default(), &s);
+        assert!(matches!(e.state, State::Lost { .. }));
+        assert_eq!(e.reset().last(), Some(&Effect::Freeze(false)));
+        assert!(matches!(e.state, State::Idle));
+    }
+
+    #[test]
+    fn a_tap_before_reset_is_not_half_of_a_double_tap() {
+        // The clock stands still while the Mac sleeps, so the two taps look close together.
+        let s = Settings::default();
+        let tap = |e: &mut Engine, t: f64| {
+            let mut out = e.frame(&one(0.97, 0.97), t, Mods::default(), &s);
+            out.extend(e.frame(&[], t + 0.05, Mods::default(), &s));
+            out
+        };
+        let mut e = Engine::new();
+        tap(&mut e, 0.0);
+        assert!(keys(&tap(&mut e, 0.2)).contains(&Key::Mute), "without a reset it is one");
+        let mut e = Engine::new();
+        tap(&mut e, 0.0);
+        e.reset();
+        assert!(keys(&tap(&mut e, 0.2)).is_empty());
     }
 
     #[test]

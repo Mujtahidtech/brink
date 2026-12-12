@@ -275,6 +275,14 @@ impl WindowGestures {
         }
     }
 
+    /// The trackpad list changed or the Mac slept: let go of everything.
+    pub fn reset(&mut self) -> Vec<Out> {
+        let mut out = Vec::new();
+        self.cancel(&mut out, true);
+        *self = Self::new();
+        out
+    }
+
     /// Called a few times a second. If trackpad frames stopped mid-gesture (the trackpad went
     /// away, the Mac slept), let go so scrolling isn't held back forever.
     pub fn tick(&mut self, now: f64) -> Vec<Out> {
@@ -503,6 +511,17 @@ mod tests {
         // A pinch: the fingers move apart.
         let out = play(&mut g, &mut t, (0.45, 0.5, 0.55, 0.5), (0.30, 0.5, 0.70, 0.5), true);
         assert!(acts(&out).is_empty());
+    }
+
+    #[test]
+    fn reset_lets_go_once() {
+        let mut g = WindowGestures::new();
+        let z = || Some(Zone::Title);
+        g.frame(&two(0.42, 0.5, 0.58, 0.5), 0.0, &s(), z);
+        g.frame(&two(0.42, 0.62, 0.58, 0.62), 0.02, &s(), z);
+        assert_eq!(g.reset(), [Out::Preview(None), Out::Hold(false)]);
+        assert!(matches!(g.state, State::Idle));
+        assert!(g.reset().is_empty());
     }
 
     #[test]

@@ -4,6 +4,7 @@ use super::ffi::*;
 use super::output;
 use crate::engine::{Contact, Effect};
 use crate::settings::{Haptic, Settings};
+use crate::watchdog::{self, DeviceKey, Devices, Seen};
 use crate::Shared;
 use parking_lot::Mutex;
 use std::sync::{Arc, OnceLock};
@@ -11,12 +12,19 @@ use std::time::{Duration, Instant};
 
 static SHARED: OnceLock<Arc<Shared>> = OnceLock::new();
 
+/// A device this process holds one reference to.
 struct Device {
     ptr: MTDeviceRef,
-    id: u64,
+    key: DeviceKey,
     mouse: bool,
 }
 unsafe impl Send for Device {}
+
+impl Drop for Device {
+    fn drop(&mut self) {
+        unsafe { CFRelease(self.ptr as CFTypeRef) };
+    }
+}
 
 static DEVICES: Mutex<Vec<Device>> = Mutex::new(Vec::new());
 
@@ -36,7 +44,8 @@ fn mouse_settings(s: &Settings) -> Settings {
 
 extern "C" fn on_frame(dev: MTDeviceRef, touches: *const MTTouch, n: i32, _ts: f64, _frame: i32) -> i32 {
     let Some(shared) = SHARED.get() else { return 0 };
-    let (id, mouse) = DEVICES.lock().iter().find(|d| d.ptr == dev).map(|d| (d.id, d.mouse)).unwrap_or((0, false));
+    // A last frame from a device that was just let go of: not ours any more.
+    let Some((id, mouse)) = DEVICES.lock().iter().find(|d| d.ptr == dev).map(|d| (d.key.0, d.mouse)) else { return 0 };
 
     let mut settings = shared.settings.read().clone();
     if mouse {
@@ -164,8 +173,7 @@ pub fn apply(shared: &Shared, effects: Vec<Effect>) {
     }
 }
 
-fn device_list() -> Vec<Device> {
-    let Some(mt) = multitouch() else { return Vec::new() };
+fn device_list(mt: &Multitouch) -> Vec<Device> {
     let mut out = Vec::new();
     unsafe {
         let list = (mt.create_list)();
@@ -186,47 +194,97 @@ fn device_list() -> Vec<Device> {
             if let Some(f) = mt.get_family_id {
                 f(ptr, &mut family);
             }
-            out.push(Device { ptr, id, mouse: MOUSE_FAMILIES.contains(&family) });
+            let mut entry = 0u64;
+            if let Some(service) = mt.get_service.map(|f| f(ptr)).filter(|s| *s != 0) {
+                IORegistryEntryGetRegistryEntryID(service, &mut entry);
+            }
+            out.push(Device { ptr, key: (id, entry), mouse: MOUSE_FAMILIES.contains(&family) });
         }
         CFRelease(list);
     }
     out
 }
 
-fn attach(new: Vec<Device>) {
-    let Some(mt) = multitouch() else { return };
-    let mut devices = DEVICES.lock();
-    unsafe {
-        for d in devices.drain(..) {
-            (mt.unregister)(d.ptr, on_frame);
-            (mt.stop)(d.ptr);
-            CFRelease(d.ptr as CFTypeRef);
+fn keys(v: &[Device]) -> Vec<DeviceKey> {
+    v.iter().map(|d| d.key).collect()
+}
+
+/// The real devices, for the watchdog. Only its thread uses this.
+struct Trackpads {
+    mt: &'static Multitouch,
+    shared: Arc<Shared>,
+}
+
+impl Devices for Trackpads {
+    fn seen(&mut self) -> Seen {
+        let fresh = device_list(self.mt);
+        let running = self.mt.is_running.is_none_or(|f| DEVICES.lock().iter().all(|d| unsafe { f(d.ptr) }));
+        Seen { keys: keys(&fresh), running }
+    }
+
+    fn register(&mut self) -> Vec<DeviceKey> {
+        // Taken out first: on_frame takes this lock, and stopping a device can wait for it.
+        let old = std::mem::take(&mut *DEVICES.lock());
+        for d in &old {
+            unsafe {
+                (self.mt.unregister)(d.ptr, on_frame);
+                (self.mt.stop)(d.ptr);
+            }
         }
-        for d in &new {
-            (mt.register)(d.ptr, on_frame);
-            (mt.start)(d.ptr, 0);
+        drop(old);
+        self.rest();
+        output::drop_actuators();
+
+        let fresh = device_list(self.mt);
+        let found = keys(&fresh);
+        let ptrs: Vec<MTDeviceRef> = fresh.iter().map(|d| d.ptr).collect();
+        // Listed before they start, so on_frame knows them from the first frame. Only this
+        // thread ever empties the list, so the pointers stay good here.
+        *DEVICES.lock() = fresh;
+        for ptr in ptrs {
+            let r = unsafe {
+                (self.mt.register)(ptr, on_frame);
+                (self.mt.start)(ptr, 0)
+            };
+            if r != 0 {
+                log::warn!("haffa: a multitouch device didn't start ({r:#x})");
+            }
+        }
+        found
+    }
+
+    fn rest(&mut self) {
+        let mut effects = self.shared.engine.lock().reset();
+        effects.extend(self.shared.mouse_engine.lock().reset());
+        apply(&self.shared, effects);
+        let outs = self.shared.windows.lock().reset();
+        window_outs(&self.shared, outs);
+    }
+
+    fn check_access(&mut self) {
+        if !super::system::trusted() {
+            log::warn!("haffa: Accessibility is not granted, gestures can't act until it is");
+        } else if output::revive_event_tap() {
+            log::info!("haffa: event tap was off after wake, switched back on");
         }
     }
-    *devices = new;
-    output::drop_actuators();
-    log::info!("haffa: watching {} multitouch device(s)", devices.len());
 }
 
-fn ids(v: &[Device]) -> Vec<u64> {
-    let mut ids: Vec<u64> = v.iter().map(|d| d.id).collect();
-    ids.sort_unstable();
-    ids
-}
-
-/// Starts listening and keeps the device list fresh: trackpads come and go (Bluetooth
-/// Magic Trackpad, sleep/wake), and a stopped device silently delivers nothing.
+/// Starts listening and keeps at it: trackpads come and go (Bluetooth Magic Trackpad), and
+/// after sleep a device can silently deliver nothing (see watchdog.rs). Call once, on the main
+/// thread.
 pub fn start(shared: Arc<Shared>) -> bool {
-    if multitouch().is_none() {
+    let Some(mt) = multitouch() else {
         log::error!("haffa: MultitouchSupport unavailable");
         return false;
+    };
+    if SHARED.set(shared.clone()).is_err() {
+        return true;
     }
-    let _ = SHARED.set(shared.clone());
-    attach(device_list());
+    let (tx, rx) = std::sync::mpsc::channel();
+    super::workspace::observe(move |s| {
+        let _ = tx.send(s);
+    });
     let ticker = shared.clone();
     std::thread::Builder::new()
         .name("haffa-tick".into())
@@ -245,28 +303,109 @@ pub fn start(shared: Arc<Shared>) -> bool {
             }
         })
         .ok();
-    std::thread::Builder::new()
-        .name("haffa-devices".into())
-        .spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(3));
-            let fresh = device_list();
-            let stale = {
-                let cur = DEVICES.lock();
-                let not_running =
-                    multitouch().and_then(|m| m.is_running).map(|f| cur.iter().any(|d| !unsafe { f(d.ptr) })).unwrap_or(false);
-                ids(&cur) != ids(&fresh) || not_running
-            };
-            if stale {
-                let mut effects = shared.engine.lock().reset();
-                effects.extend(shared.mouse_engine.lock().reset());
-                apply(&shared, effects);
-                attach(fresh);
-            } else {
-                for d in fresh {
-                    unsafe { CFRelease(d.ptr as CFTypeRef) };
-                }
-            }
-        })
-        .ok();
+    std::thread::Builder::new().name("haffa-devices".into()).spawn(move || watchdog::run(rx, Trackpads { mt, shared }, now)).ok();
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    extern "C" {
+        fn CFArrayCreateMutable(alloc: CFTypeRef, cap: isize, callbacks: CFTypeRef) -> CFTypeRef;
+        fn CFArrayAppendValue(a: CFTypeRef, v: CFTypeRef);
+        fn CFGetRetainCount(cf: CFTypeRef) -> isize;
+        static kCFTypeArrayCallBacks: std::ffi::c_void;
+    }
+
+    /// A MultitouchSupport that only keeps count. Its "devices" are plain CF objects, new ones
+    /// for every list, like the real one's.
+    #[derive(Default)]
+    struct Log {
+        registered: Vec<usize>,
+        started: Vec<usize>,
+        made: Vec<usize>,
+        registrations: usize,
+        connected: usize,
+    }
+    static LOG: Mutex<Option<Log>> = Mutex::new(None);
+    fn log<R>(f: impl FnOnce(&mut Log) -> R) -> R {
+        f(LOG.lock().get_or_insert_with(Log::default))
+    }
+    unsafe fn new_object() -> CFTypeRef {
+        CFArrayCreateMutable(std::ptr::null(), 0, &kCFTypeArrayCallBacks as *const _ as CFTypeRef)
+    }
+    unsafe extern "C" fn create_list() -> CFArrayRef {
+        let list = new_object();
+        for _ in 0..log(|l| l.connected) {
+            let d = new_object();
+            CFArrayAppendValue(list, d); // the test keeps its own reference, to count with
+            log(|l| l.made.push(d as usize));
+        }
+        list
+    }
+    unsafe extern "C" fn register(d: MTDeviceRef, _: MTContactCallback) {
+        log(|l| {
+            l.registrations += 1;
+            l.registered.push(d as usize)
+        });
+    }
+    unsafe extern "C" fn unregister(d: MTDeviceRef, _: MTContactCallback) {
+        log(|l| l.registered.retain(|x| *x != d as usize));
+    }
+    unsafe extern "C" fn start(d: MTDeviceRef, _: i32) -> i32 {
+        log(|l| l.started.push(d as usize));
+        0
+    }
+    unsafe extern "C" fn stop(d: MTDeviceRef) -> i32 {
+        // As the real one may: wait for a frame that is being delivered. Hangs if the caller
+        // still holds the device list.
+        std::thread::spawn(|| drop(DEVICES.lock())).join().unwrap();
+        log(|l| l.started.retain(|x| *x != d as usize));
+        0
+    }
+    static FAKE: Multitouch = Multitouch {
+        create_list,
+        register,
+        unregister,
+        start,
+        stop,
+        is_running: None,
+        is_builtin: None,
+        get_device_id: None,
+        get_family_id: None,
+        get_service: None,
+        actuator_create: None,
+        actuator_open: None,
+        actuator_actuate: None,
+    };
+
+    #[test]
+    fn wakes_and_reconnects_leave_one_registration_and_no_leaks() {
+        let shared = Arc::new(Shared::new(Settings::default()));
+        let mut t = Trackpads { mt: &FAKE, shared };
+        let live = || log(|l| (l.registered.len(), l.started.len(), l.registrations));
+
+        log(|l| l.connected = 1);
+        for n in 1..=20 {
+            assert_eq!(t.register().len(), 1);
+            assert_eq!(live(), (1, 1, n), "registered once, and the last one let go");
+            t.seen();
+        }
+        // Unplugged, then back.
+        log(|l| l.connected = 0);
+        assert!(t.register().is_empty());
+        assert_eq!(live(), (0, 0, 20));
+        log(|l| l.connected = 2);
+        assert_eq!(t.register().len(), 2);
+        assert_eq!(live(), (2, 2, 22));
+        log(|l| l.connected = 0);
+        t.register();
+        let made = log(|l| std::mem::take(&mut l.made));
+        assert!(made.len() > 40);
+        for d in made {
+            assert_eq!(unsafe { CFGetRetainCount(d as CFTypeRef) }, 1, "only the test still holds it");
+            unsafe { CFRelease(d as CFTypeRef) };
+        }
+    }
 }

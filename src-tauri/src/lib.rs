@@ -2,6 +2,7 @@ mod engine;
 #[cfg(target_os = "macos")]
 mod mac;
 mod settings;
+mod watchdog;
 mod windows;
 
 use engine::{Control, Engine};
@@ -26,6 +27,16 @@ pub struct Shared {
 }
 
 impl Shared {
+    fn new(settings: Settings) -> Self {
+        Self {
+            settings: RwLock::new(settings),
+            engine: Mutex::new(Engine::new()),
+            mouse_engine: Mutex::new(Engine::new()),
+            windows: Mutex::new(windows::WindowGestures::new()),
+            app: OnceLock::new(),
+        }
+    }
+
     pub fn app(&self) -> Option<AppHandle> {
         self.app.get().cloned()
     }
@@ -294,13 +305,7 @@ fn toggle_panel(app: &AppHandle, anchor: Option<tauri::Rect>) {
 
 pub fn run() {
     START.get_or_init(Instant::now);
-    let shared = Arc::new(Shared {
-        settings: RwLock::new(Settings::load()),
-        engine: Mutex::new(Engine::new()),
-        mouse_engine: Mutex::new(Engine::new()),
-        windows: Mutex::new(windows::WindowGestures::new()),
-        app: OnceLock::new(),
-    });
+    let shared = Arc::new(Shared::new(Settings::load()));
 
     tauri::Builder::default()
         .plugin(
