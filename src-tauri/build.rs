@@ -8,7 +8,13 @@ fn main() {
         }
     }
     #[cfg(target_os = "macos")]
-    build_now_playing_helper();
+    {
+        build_now_playing_helper();
+        // Guarded Objective-C sends, linked into the app. See src/mac/guard.rs.
+        println!("cargo:rerun-if-changed=helper/guard.m");
+        cc::Build::new().file("helper/guard.m").flag("-fobjc-exceptions").flag("-fno-objc-arc").compile("haffa_guard");
+        println!("cargo:rustc-link-lib=framework=Foundation");
+    }
     tauri_build::build()
 }
 

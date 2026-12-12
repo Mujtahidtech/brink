@@ -4,6 +4,7 @@ pub mod betterdisplay;
 pub mod ddc;
 pub mod ffi;
 pub mod glass;
+pub mod guard;
 pub mod hud;
 pub mod input;
 pub mod levels;
