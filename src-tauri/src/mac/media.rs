@@ -70,10 +70,18 @@ static HELPER: Mutex<Option<Helper>> = Mutex::new(None);
 
 fn dylib() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    // Haffa.app/Contents/MacOS/haffa -> Contents/Frameworks; `cargo run` uses the source copy.
+    // Haffa.app/Contents/MacOS/haffa -> Contents/Frameworks.
     let bundled = exe.parent()?.parent()?.join("Frameworks/libhaffanp.dylib");
-    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("helper/libhaffanp.dylib");
-    [bundled, dev].into_iter().find(|p| p.exists())
+    if bundled.exists() {
+        return Some(bundled);
+    }
+    // `cargo run` has no bundle and uses the source copy. Never in a release: its path is on
+    // the Mac that built it.
+    #[cfg(debug_assertions)]
+    let found = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("helper/libhaffanp.dylib")).filter(|p| p.exists());
+    #[cfg(not(debug_assertions))]
+    let found = None;
+    found
 }
 
 fn spawn() -> Option<Helper> {
