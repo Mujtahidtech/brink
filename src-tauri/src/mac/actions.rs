@@ -2,6 +2,7 @@
 //! Spotlight, screenshot, lock screen, display sleep, and the user's custom actions.
 
 use super::ffi::*;
+use super::runner::{Failed, Runner};
 use crate::custom::{resolve, Plan, Resolved};
 use crate::settings::{CornerAction, Settings};
 use std::ffi::{c_char, c_void, CString};
@@ -35,16 +36,20 @@ fn lookup(lib: &str, name: &str) -> *mut c_void {
     }
 }
 
+/// Programs started by custom actions.
+pub static RUNNER: Runner = Runner::new();
+
 pub fn run(a: CornerAction, s: &Settings) {
     match resolve(a, s) {
         Resolved::BuiltIn(a) => run_built_in(a),
         Resolved::Custom { id, plan } => {
             // Only the id: names, addresses and commands stay out of the log.
             log::info!("haffa: corner custom action {id}");
-            std::thread::spawn(move || {
-                if let Err(e) = carry_out(&plan) {
-                    log::warn!("haffa: custom action {id} failed: {e}");
-                }
+            std::thread::spawn(move || match carry_out(&RUNNER, id, &plan) {
+                Ok(()) => {}
+                Err(Failed::StillRunning) => log::warn!("haffa: custom action {id} is still running, not started again"),
+                Err(Failed::TimedOut) => log::warn!("haffa: custom action {id} took too long and was stopped"),
+                Err(Failed::Exit(e) | Failed::Start(e)) => log::warn!("haffa: custom action {id} failed: {e}"),
             });
         }
         Resolved::Nothing(why) => log::warn!("haffa: corner did nothing: {why}"),
@@ -52,19 +57,14 @@ pub fn run(a: CornerAction, s: &Settings) {
 }
 
 /// Does it, and waits for a started program to end.
-fn carry_out(plan: &Plan) -> Result<(), String> {
-    use std::process::{Command, Stdio};
+fn carry_out(runner: &Runner, id: u32, plan: &Plan) -> Result<(), Failed> {
     match plan {
-        Plan::Press { code, flags } => key_with(*code, *flags),
-        Plan::Exec { program, args } => {
-            let quiet = Command::new(program).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
-            let status = quiet.map_err(|e| e.to_string())?;
-            if !status.success() {
-                return Err(status.to_string());
-            }
+        Plan::Press { code, flags } => {
+            key_with(*code, *flags);
+            Ok(())
         }
+        Plan::Exec { program, args, limit } => runner.run(id, program, args, *limit),
     }
-    Ok(())
 }
 
 fn run_built_in(a: CornerAction) {
@@ -236,10 +236,10 @@ mod tests {
     fn a_shell_command_really_runs() {
         let file = std::env::temp_dir().join(format!("haffa-shell-test-{}", std::process::id()));
         let _ = std::fs::remove_file(&file);
-        carry_out(&planned(Kind::Shell { command: format!("printf ok > '{}'", file.display()) })).unwrap();
+        carry_out(&Runner::new(), 1, &planned(Kind::Shell { command: format!("printf ok > '{}'", file.display()) })).unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "ok");
         std::fs::remove_file(file).unwrap();
-        assert!(carry_out(&planned(Kind::Shell { command: "exit 3".into() })).is_err(), "a failure is reported");
+        assert!(carry_out(&Runner::new(), 1, &planned(Kind::Shell { command: "exit 3".into() })).is_err(), "a failure is reported");
     }
 
     /// macOS builds the event the combo describes. It is never posted here.

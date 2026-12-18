@@ -39,8 +39,13 @@ Settings → Custom actions → New action, or "New action…" in a corner's men
 | Shell command | A command for `zsh`. Only while "Allow shell commands" is on. |
 
 **Shell commands are off by default.** A command can do anything you can, so turning them on shows
-a warning and takes a second click. Turning them off again stops every shell action at once and
-keeps it in the list.
+a warning and takes a second click. Turning them off again keeps the actions in the list, but they
+do nothing.
+
+**Nothing piles up.** An action runs once at a time: a double-tap while it is still going is
+ignored. Haffa stops a command after 60 seconds (a Shortcut after 10 minutes), together with
+everything it started. Background jobs (`&`) end with their command, and quitting Haffa stops
+whatever is still running.
 
 **Export and Import** move actions between Macs as JSON text that you copy and paste. An import
 never adds a shell command: it shows you each one it left out, and you add the ones you trust.

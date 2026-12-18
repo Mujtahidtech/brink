@@ -9,6 +9,8 @@ Haffa's changes. Upstream Brink's history up to 1.0.11 is in the git log.
 - Make your own corner actions: run a Shortcut, open an app or an address, press a key combo, or
   run a shell command. Corners offer them beside the eleven built-in actions.
 - Shell commands are off by default. Turning them on shows a warning and takes a second click.
+- An action runs once at a time and has a time limit (60 seconds, 10 minutes for a Shortcut).
+  Haffa then stops it and everything it started, so a hanging command can't pile up processes.
 - Export and import actions as JSON. An import never adds shell commands: each one is shown, and
   only added if you choose it.
 - The settings file has a version now (2). Settings from Slices 1 and 2 upgrade by themselves and

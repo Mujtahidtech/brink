@@ -4,6 +4,7 @@
 
 use crate::settings::{CornerAction, Settings};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 
 const MAX_NAME: usize = 60;
 const MAX_ACTIONS: usize = 100;
@@ -262,11 +263,17 @@ pub struct Imported {
 
 // ---------- from a corner to what runs ----------
 
+/// How long an action may run before it is stopped.
+const LIMIT: Duration = Duration::from_secs(60);
+/// Shortcuts can wait for the user, to pick a file or answer a question.
+const SHORTCUT_LIMIT: Duration = Duration::from_secs(600);
+
 /// What to do for a custom action.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Plan {
-    /// Start a program. Arguments go to it as they are, never through a shell.
-    Exec { program: &'static str, args: Vec<String> },
+    /// Start a program, and stop it if it is still going after `limit`. Arguments go to it as
+    /// they are, never through a shell.
+    Exec { program: &'static str, args: Vec<String>, limit: Duration },
     /// Press a key: macOS key code and event flags.
     Press { code: u16, flags: u64 },
 }
@@ -295,9 +302,9 @@ pub fn resolve(action: CornerAction, s: &Settings) -> Resolved {
     }
     let plan = match &a.draft.kind {
         // `--`: a name starting with a dash is still a name.
-        Kind::Shortcut { shortcut } => exec("/usr/bin/shortcuts", &["run", "--", shortcut]),
-        Kind::App { app } => exec("/usr/bin/open", &["-a", app]),
-        Kind::Url { url } => exec("/usr/bin/open", &[url]),
+        Kind::Shortcut { shortcut } => exec("/usr/bin/shortcuts", &["run", "--", shortcut], SHORTCUT_LIMIT),
+        Kind::App { app } => exec("/usr/bin/open", &["-a", app], LIMIT),
+        Kind::Url { url } => exec("/usr/bin/open", &[url], LIMIT),
         Kind::Keys { key, mods } => match key_code(key) {
             Some((code, extra)) => Plan::Press { code, flags: mods.iter().fold(extra, |f, m| f | mod_flag(*m)) },
             None => return Resolved::Nothing(format!("custom action {id} has an unknown key")),
@@ -306,13 +313,13 @@ pub fn resolve(action: CornerAction, s: &Settings) -> Resolved {
             return Resolved::Nothing(format!("custom action {id} is a shell command, and those are off"));
         }
         // A login shell, so commands installed by Homebrew and the like are found.
-        Kind::Shell { command } => exec("/bin/zsh", &["-lc", command]),
+        Kind::Shell { command } => exec("/bin/zsh", &["-lc", command], LIMIT),
     };
     Resolved::Custom { id, plan }
 }
 
-fn exec(program: &'static str, args: &[&str]) -> Plan {
-    Plan::Exec { program, args: args.iter().map(|a| a.to_string()).collect() }
+fn exec(program: &'static str, args: &[&str], limit: Duration) -> Plan {
+    Plan::Exec { program, args: args.iter().map(|a| a.to_string()).collect(), limit }
 }
 
 // CGEventFlags.
@@ -468,14 +475,17 @@ mod tests {
 
     #[test]
     fn a_shortcut_runs_by_name() {
-        assert_eq!(plan(shortcut("Start Focus; rm -rf /")), exec("/usr/bin/shortcuts", &["run", "--", "Start Focus; rm -rf /"]));
-        assert_eq!(plan(shortcut("--help")), exec("/usr/bin/shortcuts", &["run", "--", "--help"]));
+        assert_eq!(
+            plan(shortcut("Start Focus; rm -rf /")),
+            exec("/usr/bin/shortcuts", &["run", "--", "Start Focus; rm -rf /"], SHORTCUT_LIMIT)
+        );
+        assert_eq!(plan(shortcut("--help")), exec("/usr/bin/shortcuts", &["run", "--", "--help"], SHORTCUT_LIMIT));
     }
 
     #[test]
     fn an_app_or_address_opens() {
-        assert_eq!(plan(app("Visual Studio Code")), exec("/usr/bin/open", &["-a", "Visual Studio Code"]));
-        assert_eq!(plan(url("https://example.com/a?b=c&d")), exec("/usr/bin/open", &["https://example.com/a?b=c&d"]));
+        assert_eq!(plan(app("Visual Studio Code")), exec("/usr/bin/open", &["-a", "Visual Studio Code"], LIMIT));
+        assert_eq!(plan(url("https://example.com/a?b=c&d")), exec("/usr/bin/open", &["https://example.com/a?b=c&d"], LIMIT));
     }
 
     #[test]
@@ -504,7 +514,7 @@ mod tests {
 
     #[test]
     fn a_shell_command_runs_only_while_switched_on() {
-        assert_eq!(plan(shell("echo hi")), exec("/bin/zsh", &["-lc", "echo hi"]));
+        assert_eq!(plan(shell("echo hi")), exec("/bin/zsh", &["-lc", "echo hi"], LIMIT));
         assert!(matches!(resolve(CornerAction::Custom(7), &with(shell("echo hi"), false)), Resolved::Nothing(_)));
         assert!(!Settings::default().allow_shell, "off unless the user turns it on");
     }

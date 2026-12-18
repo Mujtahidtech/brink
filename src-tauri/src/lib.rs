@@ -474,8 +474,11 @@ pub fn run() {
         .expect("error while building Haffa")
         .run(|_app, event| {
             // Menu bar app: closing the panel never quits.
-            if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {
-                api.prevent_exit();
+            match event {
+                tauri::RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+                #[cfg(target_os = "macos")]
+                tauri::RunEvent::Exit => mac::actions::RUNNER.stop_all(),
+                _ => {}
             }
         });
 }

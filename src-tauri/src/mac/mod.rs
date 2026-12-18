@@ -10,6 +10,7 @@ pub mod input;
 pub mod levels;
 pub mod media;
 pub mod output;
+pub mod runner;
 pub mod system;
 pub mod window;
 pub mod workspace;
