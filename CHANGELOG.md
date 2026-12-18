@@ -11,8 +11,9 @@ Haffa's changes. Upstream Brink's history up to 1.0.11 is in the git log.
 - Shell commands are off by default. Turning them on shows a warning and takes a second click.
 - An action runs once at a time and has a time limit (60 seconds, 10 minutes for a Shortcut).
   Haffa then stops it and everything it started, so a hanging command can't pile up processes.
-- Export and import actions as JSON. An import never adds shell commands: each one is shown, and
-  only added if you choose it.
+- Export and import actions as JSON. An import never adds shell commands or addresses that
+  open other apps (anything but http, https and mailto): each one is shown, and only added if
+  you choose it.
 - The settings file has a version now (2). Settings from Slices 1 and 2 upgrade by themselves and
   keep every value.
 - A corner action or custom action this version can't read is ignored, instead of resetting every

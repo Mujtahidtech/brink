@@ -48,7 +48,9 @@ everything it started. Background jobs (`&`) end with their command, and quittin
 whatever is still running.
 
 **Export and Import** move actions between Macs as JSON text that you copy and paste. An import
-never adds a shell command: it shows you each one it left out, and you add the ones you trust.
+never adds a shell command, or an address other than `http`, `https` and `mailto` (an app's own
+scheme can make that app do something). It shows you each one it left out, and you add the ones
+you trust.
 
 A corner whose action was deleted, is invalid or is switched off does nothing, and the log says
 why. The log has an action's number, never its name, address or command. Export includes your

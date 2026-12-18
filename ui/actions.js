@@ -192,7 +192,7 @@ async function openShare(exporting) {
   $("#share-title").textContent = exporting ? "Export actions" : "Import actions";
   $("#share-hint").textContent = exporting
     ? "Copy this and keep it or share it. It holds everything in your actions, shell commands too."
-    : "Paste an export. Shell commands in it are left out until you add them yourself.";
+    : "Paste an export. Shell commands, and addresses that open other apps, are left out until you add them yourself.";
   const text = $("#share-text");
   text.readOnly = exporting;
   text.value = exporting ? await api.invoke("export_actions") : "";
@@ -227,8 +227,8 @@ async function runImport() {
     $("#share-result").replaceChildren(
       line(`${r.added} action${r.added === 1 ? "" : "s"} added.`),
       ...r.skipped.map((s) => line(`Skipped ${s}.`)),
-      ...(r.shell.length ? [line("Shell commands left out. Read each one, and add it only if you trust it:")] : []),
-      ...r.shell.map(strippedCommand),
+      ...(r.held.length ? [line("Left out. These can run commands or make other apps do things. Read each one, and add it only if you trust it:")] : []),
+      ...r.held.map(heldAction),
     );
   } catch (message) {
     error.textContent = String(message);
@@ -237,10 +237,11 @@ async function runImport() {
   fit();
 }
 
-/// One shell command an import left out: all of its text, and a button that adds it.
-function strippedCommand(action) {
+/// One action an import left out: all of its text, and a button that adds it.
+function heldAction(action) {
+  const { label, field } = ACTION_TYPES[action.type];
   const error = make("p", { className: "error", hidden: true });
-  const add = make("button", { className: "small-btn", textContent: "Add this command" });
+  const add = make("button", { className: "small-btn", textContent: "Add this action" });
   add.addEventListener("click", async () => {
     try {
       state.settings = (await api.invoke("save_action", { id: null, action })).settings;
@@ -249,12 +250,12 @@ function strippedCommand(action) {
       error.hidden = true;
       render();
     } catch (problems) {
-      error.textContent = state.settings.allowShell ? problems[0]?.message || String(problems) : "Turn on shell commands in Settings first, then add it here.";
+      error.textContent = action.type !== "shell" || state.settings.allowShell ? problems[0]?.message || String(problems) : "Turn on shell commands in Settings first, then add it here.";
       error.hidden = false;
       fit();
     }
   });
-  return make("div", { className: "stripped" }, make("b", { textContent: action.name }), make("pre", { textContent: action.command }), error, add);
+  return make("div", { className: "stripped" }, make("b", { textContent: `${action.name} (${label.toLowerCase()})` }), make("pre", { textContent: action[field] }), error, add);
 }
 
 // ---------- wiring ----------
@@ -326,9 +327,10 @@ function mockActions(cmd, args, s) {
     case "import_actions": {
       let file;
       try { file = JSON.parse(args.json); } catch { throw "That isn't a Haffa actions export"; }
-      const safe = file.actions.filter((a) => !isShell(a));
+      const risky = (a) => isShell(a) || (a.type === "url" && !/^(https?|mailto):/i.test(a.url));
+      const safe = file.actions.filter((a) => !risky(a));
       for (const action of safe) mockActions("save_action", { id: null, action }, s);
-      return { added: safe.length, shell: file.actions.filter(isShell), skipped: [], settings: s };
+      return { added: safe.length, held: file.actions.filter(risky), skipped: [], settings: s };
     }
   }
   return null;

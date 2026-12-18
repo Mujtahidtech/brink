@@ -87,6 +87,20 @@ impl Draft {
         self
     }
 
+    /// Whether an import must leave this for the user to read and add. Shell commands can do
+    /// anything, and an app's own address scheme can make that app act (run a Shortcut, send
+    /// something). Web and mail addresses only open a page or a draft.
+    fn needs_confirming(&self) -> bool {
+        match &self.kind {
+            Kind::Shell { .. } => true,
+            Kind::Url { url } => {
+                let scheme = url.split(':').next().unwrap_or("").to_ascii_lowercase();
+                !matches!(scheme.as_str(), "http" | "https" | "mailto")
+            }
+            Kind::Shortcut { .. } | Kind::App { .. } | Kind::Keys { .. } => false,
+        }
+    }
+
     /// Everything wrong with the action. Empty: it can be saved and run. A Shortcut that
     /// doesn't exist (yet) is allowed; the panel only warns about it.
     pub fn problems(&self) -> Vec<Problem> {
@@ -210,9 +224,10 @@ impl Settings {
         serde_json::to_string_pretty(&serde_json::json!({ "haffaActions": EXPORT_VERSION, "actions": actions })).unwrap_or_default()
     }
 
-    /// Adds the actions in an exported file. Shell commands are never added here, whatever
-    /// `allow_shell` says: they come back in `Imported::shell`, and each one has to be read
-    /// and added by the user (through `put_action`).
+    /// Adds the actions in an exported file. Shell commands (whatever `allow_shell` says) and
+    /// addresses with an app's own scheme are never added here: they come back in
+    /// `Imported::held`, and each one has to be read and added by the user (through
+    /// `put_action`).
     pub fn import_actions(&mut self, json: &str) -> Result<Imported, String> {
         #[derive(Deserialize)]
         struct File {
@@ -239,8 +254,8 @@ impl Settings {
                 out.skipped.push(format!("{label}: already in your list"));
             } else if let Some(p) = draft.problems().first() {
                 out.skipped.push(format!("{label}: {}", p.message));
-            } else if matches!(draft.kind, Kind::Shell { .. }) {
-                out.shell.push(draft);
+            } else if draft.needs_confirming() {
+                out.held.push(draft);
             } else {
                 match self.put_action(None, draft) {
                     Ok(_) => out.added += 1,
@@ -255,8 +270,8 @@ impl Settings {
 #[derive(Clone, Debug, Default, Serialize, PartialEq, Eq)]
 pub struct Imported {
     pub added: usize,
-    /// Shell commands left out, for the user to confirm one by one.
-    pub shell: Vec<Draft>,
+    /// Left out for the user to confirm one by one (see `Draft::needs_confirming`).
+    pub held: Vec<Draft>,
     /// Why other entries were left out, one line each.
     pub skipped: Vec<String>,
 }
@@ -631,7 +646,7 @@ mod tests {
 
         let mut to = Settings::default();
         let r = to.import_actions(&json).unwrap();
-        assert_eq!((r.added, r.shell, r.skipped.len()), (4, vec![shell("echo hi")], 0));
+        assert_eq!((r.added, r.held, r.skipped.len()), (4, vec![shell("echo hi")], 0));
         assert_eq!(to.custom_actions.len(), 4);
         assert!(!to.custom_actions.iter().any(|a| matches!(a.draft.kind, Kind::Shell { .. })));
         assert!(!to.allow_shell, "an import never turns shell commands on");
@@ -642,10 +657,24 @@ mod tests {
         let mut s = Settings { allow_shell: true, ..Settings::default() };
         let json = r#"{"haffaActions":1,"allowShell":true,"actions":[{"id":7,"name":"Shell","type":"shell","command":"echo hi"}]}"#;
         let r = s.import_actions(json).unwrap();
-        assert_eq!(r.shell, vec![shell("echo hi")]);
+        assert_eq!(r.held, vec![shell("echo hi")]);
         assert!(s.custom_actions.is_empty());
         // Confirming it is an ordinary save, with every check that has.
-        assert!(s.put_action(None, r.shell[0].clone()).is_ok());
+        assert!(s.put_action(None, r.held[0].clone()).is_ok());
+    }
+
+    #[test]
+    fn import_holds_back_addresses_that_drive_other_apps() {
+        let mut s = Settings::default();
+        let held = ["shortcuts://run-shortcut?name=x", "raycast://confetti", "x-apple.systempreferences:", "ssh://host", "HTTPX://a"];
+        let fine = ["https://example.com", "HTTP://example.com", "mailto:a@example.com"];
+        let all: Vec<_> = held.iter().chain(&fine).map(|u| url(u)).collect();
+        let r = s.import_actions(&serde_json::json!({ "haffaActions": 1, "actions": all }).to_string()).unwrap();
+        assert_eq!(r.held, held.map(url));
+        assert_eq!(s.custom_actions.iter().map(|a| a.draft.clone()).collect::<Vec<_>>(), fine.map(url));
+        assert_eq!(r.added, 3);
+        // Confirmed one by one.
+        assert!(s.put_action(None, r.held[0].clone()).is_ok());
     }
 
     #[test]
