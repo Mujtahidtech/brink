@@ -926,7 +926,8 @@ pub fn on_event(shared: &Arc<Shared>, h: Hook) -> bool {
     match h {
         Hook::Key(code) => {
             {
-                let s = shared.settings.read();
+                // With the app's profile: where Haffa is off, the app gets these keys.
+                let s = &shared.active().settings;
                 if !s.enabled || !s.window_keys {
                     return false;
                 }
