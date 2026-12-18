@@ -136,7 +136,8 @@ impl Default for Corners {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
-    /// Layout of the settings file (see `SCHEMA`).
+    /// Layout of the settings file (see `SCHEMA`). Higher than that when a newer Haffa wrote
+    /// the file: then it is never written (see `is_newer`).
     pub schema_version: u32,
     pub enabled: bool,
     pub haptic: Haptic,
@@ -269,21 +270,39 @@ impl Settings {
     /// a one-time copy of Brink's (see `migrate_legacy`). Anything unreadable: defaults.
     fn load_from(home: &Path) -> Self {
         let path = Self::path_in(home);
-        let own = std::fs::read(&path).ok().and_then(|b| Self::parse(&b)).map(|(s, upgraded)| {
-            if upgraded {
+        let own = std::fs::read(&path).ok().and_then(|b| Self::parse(&b)).map(|(s, rewrite)| {
+            if rewrite {
                 s.save_to(&path);
-                log::info!("haffa: settings upgraded to version {SCHEMA}");
+                log::info!("haffa: settings updated to version {SCHEMA}");
             }
             s
         });
         own.or_else(|| Self::migrate_legacy(home)).unwrap_or_default()
     }
 
-    /// Reads a settings file of any version, and says whether it was an older one.
+    /// The file these came from belongs to a newer Haffa. They work, as far as this version
+    /// understands them, but saving would lose what it doesn't, so changes last until Haffa
+    /// quits.
+    pub fn is_newer(&self) -> bool {
+        self.schema_version > SCHEMA
+    }
+
+    /// Reads a settings file of any version, and says whether it needs writing back: it was an
+    /// older one, or had to be repaired.
     fn parse(bytes: &[u8]) -> Option<(Self, bool)> {
         let mut v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
-        let version = v.get("schemaVersion").and_then(|n| n.as_u64()).unwrap_or(1);
-        let upgraded = version < u64::from(SCHEMA);
+        let version = match v.get("schemaVersion") {
+            None => 1,
+            // Not a number this version would write: treat it as a newer one.
+            Some(n) => n.as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(u32::MAX),
+        };
+        if version > SCHEMA {
+            log::warn!("haffa: settings were written by a newer Haffa; the file won't be changed");
+            v.as_object_mut()?.remove("schemaVersion");
+            // Even if nothing in it can be read, remember not to write over it.
+            let s = serde_json::from_value::<Settings>(v).unwrap_or_default().clamped();
+            return Some((Self { schema_version: version, ..s.with_unique_ids().0 }, false));
+        }
         if version < 2 {
             // Version 1 had no custom actions: start with none and shell commands off, whatever
             // the file says. Everything else keeps its name and meaning.
@@ -291,9 +310,35 @@ impl Settings {
             o.remove("customActions");
             o.remove("allowShell");
         }
-        let mut s = serde_json::from_value::<Settings>(v).ok()?.clamped();
+        let (mut s, repaired) = serde_json::from_value::<Settings>(v).ok()?.clamped().with_unique_ids();
         s.schema_version = SCHEMA;
-        Some((s, upgraded))
+        Some((s, repaired || version < SCHEMA))
+    }
+
+    /// Gives every custom action its own id, and says whether anything changed. Corners run
+    /// the first action with an id, so that one keeps it; a later one gets a new id, or goes
+    /// if it is the very same action.
+    fn with_unique_ids(mut self) -> (Self, bool) {
+        let mut changed = false;
+        let mut i = 0;
+        while i < self.custom_actions.len() {
+            let a = &self.custom_actions[i];
+            match self.custom_actions[..i].iter().find(|b| b.id == a.id).map(|b| b == a) {
+                None => i += 1,
+                Some(true) => {
+                    self.custom_actions.remove(i);
+                    changed = true;
+                }
+                Some(false) => {
+                    self.custom_actions[i].id = self.next_action_id();
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            log::warn!("haffa: custom actions shared an id in settings, repaired");
+        }
+        (self, changed)
     }
 
     /// These settings with the panel's changes. Custom actions have their own commands, which
@@ -318,6 +363,10 @@ impl Settings {
         }
         let bytes = std::fs::read(Self::legacy_path_in(home)).ok()?;
         let (mut s, _) = Self::parse(&bytes)?;
+        // Brink never had these, and its file's version isn't Haffa's.
+        s.schema_version = SCHEMA;
+        s.custom_actions.clear();
+        s.allow_shell = false;
         s.onboarded = false;
         s.save_to(&Self::path_in(home));
         log::info!("haffa: copied settings from upstream Brink ({LEGACY_SETTINGS_DIR}); the original is untouched");
@@ -331,6 +380,10 @@ impl Settings {
     }
 
     fn save_to(&self, p: &Path) {
+        if self.is_newer() {
+            log::warn!("haffa: settings not saved: the file belongs to a newer Haffa");
+            return;
+        }
         if let Some(dir) = p.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -503,6 +556,65 @@ mod tests {
         assert_eq!(s.sensitivity, 1.0);
         assert_eq!(s.custom_actions.len(), 1);
         assert_eq!(s.corners.all(), [CornerAction::Off, CornerAction::Custom(2), CornerAction::Off, CornerAction::Off]);
+    }
+
+    /// Loads `json` as Haffa's settings file, changes a setting, saves, and returns what was
+    /// loaded and the file's text after that.
+    fn load_change_save(json: &str) -> (Settings, String) {
+        let home = temp_home();
+        let path = Settings::path_in(&home);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, json).unwrap();
+        let s = Settings::load_from(&home);
+        s.patched(&serde_json::json!({ "swapSides": true })).unwrap().save_to(&path);
+        let after = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_dir_all(home).unwrap();
+        (s, after)
+    }
+
+    #[test]
+    fn a_newer_settings_file_is_used_but_never_written() {
+        let json = r#"{"schemaVersion": 3, "sensitivity": 1.0, "gestureLab": {"x": 1}}"#;
+        let (s, after) = load_change_save(json);
+        assert_eq!(s.sensitivity, 1.0);
+        assert!(s.is_newer());
+        assert_eq!(after, json);
+    }
+
+    #[test]
+    fn a_newer_file_this_version_cant_read_is_left_alone() {
+        for json in [
+            r#"{"schemaVersion": 3, "sensitivity": "high"}"#,
+            r#"{"schemaVersion": 99999999999, "sensitivity": 1.0}"#,
+            r#"{"schemaVersion": "3.1", "sensitivity": 1.0}"#,
+        ] {
+            let (s, after) = load_change_save(json);
+            assert!(s.is_newer(), "{json}");
+            assert_eq!(after, json);
+        }
+    }
+
+    #[test]
+    fn this_versions_file_is_still_written() {
+        let (s, after) = load_change_save(r#"{"schemaVersion": 2, "sensitivity": 1.0}"#);
+        assert!(!s.is_newer());
+        assert!(Settings::parse(after.as_bytes()).unwrap().0.swap_sides);
+    }
+
+    #[test]
+    fn actions_sharing_an_id_are_told_apart() {
+        let json = r#"{"schemaVersion": 2, "corners": {"topLeft": "custom:1", "bottomLeft": "custom:3"}, "customActions": [
+            {"id": 1, "name": "a", "type": "app", "app": "Safari"},
+            {"id": 1, "name": "b", "type": "app", "app": "Mail"},
+            {"id": 1, "name": "a", "type": "app", "app": "Safari"},
+            {"id": 2, "name": "c", "type": "app", "app": "Notes"}]}"#;
+        let (s, after) = load_change_save(json);
+        let list = |s: &Settings| s.custom_actions.iter().map(|a| (a.id, a.draft.name.clone())).collect::<Vec<_>>();
+        // The first keeps its id, so its corner still runs it. The new id is one that neither
+        // an action nor a corner uses.
+        assert_eq!(list(&s), [(1, "a".to_string()), (4, "b".to_string()), (2, "c".to_string())]);
+        assert_eq!(list(&Settings::parse(after.as_bytes()).unwrap().0), list(&s));
+        assert!(!Settings::parse(after.as_bytes()).unwrap().1, "repaired once");
     }
 
     #[test]

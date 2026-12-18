@@ -102,6 +102,9 @@ those preferences once. Brink's file is never changed or deleted. The setup guid
 because Haffa is a separate app to macOS and needs its own Accessibility grant. Accessibility
 grants and Open at Login do not carry over from Brink.
 
+If the settings file was written by a newer Haffa, this one uses what it understands and never
+writes to the file. The panel says so, and changes last until Haffa quits.
+
 ## How it's put together
 
 Haffa is a [Tauri 2](https://tauri.app) app: Rust underneath, the panel and the HUD in plain

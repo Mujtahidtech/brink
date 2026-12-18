@@ -16,6 +16,9 @@ Haffa's changes. Upstream Brink's history up to 1.0.11 is in the git log.
   you choose it.
 - The settings file has a version now (2). Settings from Slices 1 and 2 upgrade by themselves and
   keep every value.
+- A settings file from a newer Haffa is never written over. The panel says that changes won't
+  be kept.
+- Custom actions that share an id in the settings file are told apart on load.
 - A corner action or custom action this version can't read is ignored, instead of resetting every
   setting.
 

@@ -200,7 +200,7 @@ impl Settings {
 
     /// Ids a corner still points at are skipped too, so a new action never lands on a corner
     /// by accident.
-    fn next_action_id(&self) -> u32 {
+    pub(crate) fn next_action_id(&self) -> u32 {
         let in_corners = self.corners.all().into_iter().filter_map(|a| match a {
             CornerAction::Custom(id) => Some(id),
             _ => None,

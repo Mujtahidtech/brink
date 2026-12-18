@@ -185,6 +185,7 @@ function renderStatus() {
   chip.className = `chip ${!state.trusted ? "warn" : !state.settings.enabled ? "off" : ""}`;
   chip.querySelector("span").textContent = !state.trusted ? "Needs access" : state.settings.enabled ? "Ready" : "Paused";
   $("#guide").hidden = state.trusted && state.settings.onboarded;
+  $("#newer-settings").hidden = !state.newerSettings;
   $("#step-access").classList.toggle("done", state.trusted);
   $("#step-slide").classList.toggle("waiting", !state.trusted);
   $("#version").textContent = `Version ${state.version}`;

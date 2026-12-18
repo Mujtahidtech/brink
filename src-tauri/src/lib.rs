@@ -130,12 +130,16 @@ struct AppState {
     levels: Levels,
     trusted: bool,
     version: String,
+    /// The settings file belongs to a newer Haffa, so changes aren't saved.
+    newer_settings: bool,
 }
 
 #[tauri::command]
 fn get_state(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>) -> AppState {
+    let settings = shared.settings.read().clone();
     AppState {
-        settings: shared.settings.read().clone(),
+        newer_settings: settings.is_newer(),
+        settings,
         levels: levels(),
         trusted: trusted(),
         version: app.package_info().version.to_string(),
