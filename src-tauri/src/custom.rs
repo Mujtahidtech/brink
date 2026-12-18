@@ -666,7 +666,13 @@ mod tests {
     #[test]
     fn import_holds_back_addresses_that_drive_other_apps() {
         let mut s = Settings::default();
-        let held = ["shortcuts://run-shortcut?name=x", "raycast://confetti", "x-apple.systempreferences:", "ssh://host", "HTTPX://a"];
+        let held = [
+            "shortcuts://run-shortcut?name=x",
+            "raycast://confetti",
+            "x-apple.systempreferences:com.apple.Sound",
+            "ssh://host",
+            "HTTPX://a",
+        ];
         let fine = ["https://example.com", "HTTP://example.com", "mailto:a@example.com"];
         let all: Vec<_> = held.iter().chain(&fine).map(|u| url(u)).collect();
         let r = s.import_actions(&serde_json::json!({ "haffaActions": 1, "actions": all }).to_string()).unwrap();
