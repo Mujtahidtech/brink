@@ -149,7 +149,7 @@ pub fn apply(shared: &Shared, effects: Vec<Effect>) {
             Effect::Freeze(on) => output::freeze(on),
             Effect::SuppressClicks => output::suppress_clicks_for(0.35),
             Effect::Edge(c) => shared.notify_edge(c),
-            Effect::Action(a) => super::actions::run(a),
+            Effect::Action(a) => super::actions::run(a, &shared.settings.read()),
             Effect::CornerFired(k) => shared.notify_corner(k),
             Effect::ScrubStart => super::media::scrub_start(),
             Effect::MediaTap { key, held } => {

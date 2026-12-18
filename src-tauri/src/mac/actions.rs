@@ -1,8 +1,9 @@
 //! Corner actions that aren't media keys: microphone mute, Mission Control and friends,
-//! Spotlight, screenshot, lock screen, display sleep.
+//! Spotlight, screenshot, lock screen, display sleep, and the user's custom actions.
 
 use super::ffi::*;
-use crate::settings::CornerAction;
+use crate::custom::{resolve, Plan, Resolved};
+use crate::settings::{CornerAction, Settings};
 use std::ffi::{c_char, c_void, CString};
 
 extern "C" {
@@ -34,7 +35,39 @@ fn lookup(lib: &str, name: &str) -> *mut c_void {
     }
 }
 
-pub fn run(a: CornerAction) {
+pub fn run(a: CornerAction, s: &Settings) {
+    match resolve(a, s) {
+        Resolved::BuiltIn(a) => run_built_in(a),
+        Resolved::Custom { id, plan } => {
+            // Only the id: names, addresses and commands stay out of the log.
+            log::info!("haffa: corner custom action {id}");
+            std::thread::spawn(move || {
+                if let Err(e) = carry_out(&plan) {
+                    log::warn!("haffa: custom action {id} failed: {e}");
+                }
+            });
+        }
+        Resolved::Nothing(why) => log::warn!("haffa: corner did nothing: {why}"),
+    }
+}
+
+/// Does it, and waits for a started program to end.
+fn carry_out(plan: &Plan) -> Result<(), String> {
+    use std::process::{Command, Stdio};
+    match plan {
+        Plan::Press { code, flags } => key_with(*code, *flags),
+        Plan::Exec { program, args } => {
+            let quiet = Command::new(program).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+            let status = quiet.map_err(|e| e.to_string())?;
+            if !status.success() {
+                return Err(status.to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn run_built_in(a: CornerAction) {
     log::info!("haffa: corner {a:?}");
     std::thread::spawn(move || match a {
         CornerAction::MuteMic => toggle_mic(),
@@ -50,7 +83,7 @@ pub fn run(a: CornerAction) {
             let _ = std::process::Command::new("/usr/bin/pmset").arg("displaysleepnow").status();
         }
         // Media keys go through the engine's own key path.
-        CornerAction::Off | CornerAction::Mute | CornerAction::PlayPause | CornerAction::NextTrack => {}
+        CornerAction::Off | CornerAction::Mute | CornerAction::PlayPause | CornerAction::NextTrack | CornerAction::Custom(_) => {}
     });
 }
 
@@ -71,14 +104,22 @@ fn dock(notification: &str, fallback_app: &str) {
     }
 }
 
-fn key_with(code: u16, flags: u64) {
+/// A key press or release, not sent yet. The caller releases it.
+fn key_event(code: u16, flags: u64, down: bool) -> Option<CGEventRef> {
     unsafe {
-        for down in [true, false] {
-            let e = CGEventCreateKeyboardEvent(std::ptr::null(), code, down);
-            if e.is_null() {
-                return;
-            }
-            CGEventSetFlags(e, flags);
+        let e = CGEventCreateKeyboardEvent(std::ptr::null(), code, down);
+        if e.is_null() {
+            return None;
+        }
+        CGEventSetFlags(e, flags);
+        Some(e)
+    }
+}
+
+fn key_with(code: u16, flags: u64) {
+    for down in [true, false] {
+        let Some(e) = key_event(code, flags, down) else { return };
+        unsafe {
             CGEventPost(kCGHIDEventTap, e);
             CFRelease(e as CFTypeRef);
         }
@@ -175,4 +216,46 @@ fn toggle_mic() {
         set_raw(dev, &addr(e), &level);
     }
     log::info!("haffa: microphone {}", if level > 0.0 { "on" } else { "muted" });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::custom::{Draft, Kind, Mod};
+
+    fn planned(kind: Kind) -> Plan {
+        let mut s = Settings { allow_shell: true, ..Settings::default() };
+        let id = s.put_action(None, Draft { name: "Test".into(), kind }).unwrap();
+        match resolve(CornerAction::Custom(id), &s) {
+            Resolved::Custom { plan, .. } => plan,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_shell_command_really_runs() {
+        let file = std::env::temp_dir().join(format!("haffa-shell-test-{}", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        carry_out(&planned(Kind::Shell { command: format!("printf ok > '{}'", file.display()) })).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "ok");
+        std::fs::remove_file(file).unwrap();
+        assert!(carry_out(&planned(Kind::Shell { command: "exit 3".into() })).is_err(), "a failure is reported");
+    }
+
+    /// macOS builds the event the combo describes. It is never posted here.
+    #[test]
+    fn a_key_combo_becomes_the_right_event() {
+        const KEYCODE_FIELD: u32 = 9;
+        let Plan::Press { code, flags } = planned(Kind::Keys { key: "ArrowLeft".into(), mods: vec![Mod::Control, Mod::Shift] }) else {
+            panic!()
+        };
+        let e = key_event(code, flags, true).unwrap();
+        unsafe {
+            assert_eq!(CGEventGetIntegerValueField(e, KEYCODE_FIELD), 123);
+            let wanted = kCGEventFlagMaskControl | kCGEventFlagMaskShift | kCGEventFlagMaskSecondaryFn;
+            assert_eq!(CGEventGetFlags(e) & wanted, wanted);
+            assert_eq!(CGEventGetFlags(e) & kCGEventFlagMaskCommand, 0);
+            CFRelease(e as CFTypeRef);
+        }
+    }
 }

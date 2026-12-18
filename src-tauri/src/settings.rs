@@ -1,3 +1,4 @@
+use crate::custom::CustomAction;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -50,9 +51,10 @@ pub enum Appearance {
     Dark,
 }
 
-/// What a double-tap in a trackpad corner does.
+/// What a double-tap in a trackpad corner does. Saved as a string: a built-in's name, or
+/// `custom:<id>` for one of the user's own (`Settings::custom_actions`).
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
+#[serde(from = "String", into = "String")]
 pub enum CornerAction {
     Off,
     Mute,
@@ -66,6 +68,43 @@ pub enum CornerAction {
     Screenshot,
     LockScreen,
     SleepDisplay,
+    Custom(u32),
+}
+
+const BUILT_IN: [(CornerAction, &str); 12] = [
+    (CornerAction::Off, "off"),
+    (CornerAction::Mute, "mute"),
+    (CornerAction::MuteMic, "muteMic"),
+    (CornerAction::PlayPause, "playPause"),
+    (CornerAction::NextTrack, "nextTrack"),
+    (CornerAction::MissionControl, "missionControl"),
+    (CornerAction::AppWindows, "appWindows"),
+    (CornerAction::ShowDesktop, "showDesktop"),
+    (CornerAction::Spotlight, "spotlight"),
+    (CornerAction::Screenshot, "screenshot"),
+    (CornerAction::LockScreen, "lockScreen"),
+    (CornerAction::SleepDisplay, "sleepDisplay"),
+];
+
+impl From<CornerAction> for String {
+    fn from(a: CornerAction) -> String {
+        match a {
+            CornerAction::Custom(id) => format!("custom:{id}"),
+            _ => BUILT_IN.iter().find(|(b, _)| *b == a).map_or("off", |(_, n)| n).into(),
+        }
+    }
+}
+
+impl From<String> for CornerAction {
+    /// An action this version doesn't know does nothing, rather than making the whole settings
+    /// file unreadable.
+    fn from(s: String) -> Self {
+        let custom = s.strip_prefix("custom:").and_then(|id| id.parse().ok()).map(CornerAction::Custom);
+        custom.or_else(|| BUILT_IN.iter().find(|(_, n)| *n == s).map(|(a, _)| *a)).unwrap_or_else(|| {
+            log::warn!("haffa: unknown corner action in settings, ignored");
+            CornerAction::Off
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -75,6 +114,16 @@ pub struct Corners {
     pub top_right: CornerAction,
     pub bottom_left: CornerAction,
     pub bottom_right: CornerAction,
+}
+
+impl Corners {
+    pub fn all(&self) -> [CornerAction; 4] {
+        [self.top_left, self.top_right, self.bottom_left, self.bottom_right]
+    }
+
+    pub fn all_mut(&mut self) -> [&mut CornerAction; 4] {
+        [&mut self.top_left, &mut self.top_right, &mut self.bottom_left, &mut self.bottom_right]
+    }
 }
 
 impl Default for Corners {
@@ -87,11 +136,19 @@ impl Default for Corners {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
+    /// Layout of the settings file (see `SCHEMA`).
+    pub schema_version: u32,
     pub enabled: bool,
     pub haptic: Haptic,
     /// Double-tap a corner for its action (`corners`). Named for the first one, Quick Mute.
     pub quick_mute: bool,
     pub corners: Corners,
+    /// The user's own actions. Changed only through `put_action`, `remove_action` and
+    /// `import_actions`, which check them.
+    #[serde(deserialize_with = "readable_actions")]
+    pub custom_actions: Vec<CustomAction>,
+    /// Lets custom actions run shell commands. Off until the user turns it on.
+    pub allow_shell: bool,
     pub media_strip: bool,
     /// Slide the top edge left/right for the keyboard backlight.
     pub top_strip: bool,
@@ -131,13 +188,30 @@ pub struct Settings {
     pub onboarded: bool,
 }
 
+/// Version of the settings file. 1: Slices 1 and 2, which wrote no version. 2: custom actions.
+const SCHEMA: u32 = 2;
+
+/// Skips actions this version can't read, so one of them can't reset every other setting.
+fn readable_actions<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<CustomAction>, D::Error> {
+    let all = Vec::<serde_json::Value>::deserialize(d)?;
+    let n = all.len();
+    let ok: Vec<CustomAction> = all.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
+    if ok.len() < n {
+        log::warn!("haffa: {} custom action(s) in settings can't be read, ignored", n - ok.len());
+    }
+    Ok(ok)
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            schema_version: SCHEMA,
             enabled: true,
             haptic: Haptic::Medium,
             quick_mute: true,
             corners: Corners::default(),
+            custom_actions: Vec::new(),
+            allow_shell: false,
             media_strip: true,
             top_strip: true,
             reverse_swipe: false,
@@ -194,8 +268,44 @@ impl Settings {
     /// Haffa's own settings, or, the first time Haffa runs on a Mac that had upstream Brink,
     /// a one-time copy of Brink's (see `migrate_legacy`). Anything unreadable: defaults.
     fn load_from(home: &Path) -> Self {
-        let own = std::fs::read(Self::path_in(home)).ok().and_then(|b| serde_json::from_slice::<Settings>(&b).ok());
-        own.or_else(|| Self::migrate_legacy(home)).map(|s| s.clamped()).unwrap_or_default()
+        let path = Self::path_in(home);
+        let own = std::fs::read(&path).ok().and_then(|b| Self::parse(&b)).map(|(s, upgraded)| {
+            if upgraded {
+                s.save_to(&path);
+                log::info!("haffa: settings upgraded to version {SCHEMA}");
+            }
+            s
+        });
+        own.or_else(|| Self::migrate_legacy(home)).unwrap_or_default()
+    }
+
+    /// Reads a settings file of any version, and says whether it was an older one.
+    fn parse(bytes: &[u8]) -> Option<(Self, bool)> {
+        let mut v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+        let version = v.get("schemaVersion").and_then(|n| n.as_u64()).unwrap_or(1);
+        let upgraded = version < u64::from(SCHEMA);
+        if version < 2 {
+            // Version 1 had no custom actions: start with none and shell commands off, whatever
+            // the file says. Everything else keeps its name and meaning.
+            let o = v.as_object_mut()?;
+            o.remove("customActions");
+            o.remove("allowShell");
+        }
+        let mut s = serde_json::from_value::<Settings>(v).ok()?.clamped();
+        s.schema_version = SCHEMA;
+        Some((s, upgraded))
+    }
+
+    /// These settings with the panel's changes. Custom actions have their own commands, which
+    /// check them, so a patch can't touch them.
+    pub fn patched(&self, patch: &serde_json::Value) -> Result<Self, String> {
+        let mut merged = serde_json::to_value(self).map_err(|e| e.to_string())?;
+        if let (Some(dst), Some(src)) = (merged.as_object_mut(), patch.as_object()) {
+            for (k, v) in src.iter().filter(|(k, _)| !matches!(k.as_str(), "customActions" | "schemaVersion")) {
+                dst.insert(k.clone(), v.clone());
+            }
+        }
+        Ok(serde_json::from_value::<Settings>(merged).map_err(|e| e.to_string())?.clamped())
     }
 
     /// One-time migration from upstream Brink. Only when Haffa has no settings file yet and
@@ -207,7 +317,7 @@ impl Settings {
             return None;
         }
         let bytes = std::fs::read(Self::legacy_path_in(home)).ok()?;
-        let mut s = serde_json::from_slice::<Settings>(&bytes).ok()?.clamped();
+        let (mut s, _) = Self::parse(&bytes)?;
         s.onboarded = false;
         s.save_to(&Self::path_in(home));
         log::info!("haffa: copied settings from upstream Brink ({LEGACY_SETTINGS_DIR}); the original is untouched");
@@ -322,5 +432,98 @@ mod tests {
         assert_eq!(s.sensitivity, Settings::default().sensitivity);
         assert!(!Settings::path_in(&home).exists());
         std::fs::remove_dir_all(home).unwrap();
+    }
+
+    /// A settings file as Slice 2 wrote it, with a few things changed from the defaults.
+    const SLICE_2: &str = r#"{
+      "enabled": true, "haptic": "strong", "quickMute": true,
+      "corners": { "topLeft": "missionControl", "topRight": "mute", "bottomLeft": "off", "bottomRight": "lockScreen" },
+      "mediaStrip": false, "topStrip": true, "reverseSwipe": false, "tapToPlay": true, "bottomSeek": true,
+      "sensitivity": 1.5, "edgeWidth": 0.1, "swapSides": true, "activeArea": "half", "requireModifier": false,
+      "freezeCursor": true, "fineControl": true, "preciseSliding": false, "levelHud": true, "monitorBrightness": false,
+      "appearance": "light", "backdrop": "wallpaper", "openAtLogin": true, "magicMouse": true, "windowGestures": true,
+      "dockGestures": false, "dragDividers": true, "windowKeys": true, "onboarded": true
+    }"#;
+
+    #[test]
+    fn slice_2_settings_upgrade_and_keep_everything() {
+        let home = temp_home();
+        let path = Settings::path_in(&home);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, SLICE_2).unwrap();
+
+        let s = Settings::load_from(&home);
+        assert_eq!(s.corners.all(), [CornerAction::MissionControl, CornerAction::Mute, CornerAction::Off, CornerAction::LockScreen]);
+        assert!(s.custom_actions.is_empty() && !s.allow_shell);
+
+        // On disk: the version and the two new settings, and every old value as it was.
+        let mut after: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let o = after.as_object_mut().unwrap();
+        assert_eq!(o.remove("schemaVersion"), Some(2.into()));
+        assert_eq!(o.remove("customActions"), Some(serde_json::json!([])));
+        assert_eq!(o.remove("allowShell"), Some(false.into()));
+        let near = |v: &serde_json::Value| v.as_f64().map(|f| (f * 1000.0).round());
+        for (k, old) in serde_json::from_str::<serde_json::Value>(SLICE_2).unwrap().as_object().unwrap() {
+            let new = o.remove(k).unwrap();
+            assert!(new == *old || (near(old).is_some() && near(old) == near(&new)), "{k}: {old} became {new}");
+        }
+        assert!(o.is_empty(), "{o:?}");
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn an_old_file_cant_bring_in_shell_commands() {
+        let json = br#"{"allowShell": true, "customActions": [{"id": 1, "name": "x", "type": "shell", "command": "echo hi"}]}"#;
+        let (s, upgraded) = Settings::parse(json).unwrap();
+        assert!(upgraded);
+        assert!(!s.allow_shell && s.custom_actions.is_empty());
+    }
+
+    #[test]
+    fn custom_actions_survive_a_restart() {
+        use crate::custom::{Draft, Kind};
+        let home = temp_home();
+        let mut s = Settings { allow_shell: true, ..Settings::default() };
+        let id = s.put_action(None, Draft { name: "Hi".into(), kind: Kind::Shell { command: "echo hi".into() } }).unwrap();
+        s.corners.bottom_left = CornerAction::Custom(id);
+        s.save_to(&Settings::path_in(&home));
+
+        let back = Settings::load_from(&home);
+        assert_eq!(back.custom_actions, s.custom_actions);
+        assert_eq!(back.corners, s.corners);
+        assert!(back.allow_shell);
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn one_unreadable_action_doesnt_lose_the_rest() {
+        let json = br#"{"schemaVersion": 2, "sensitivity": 1.0, "corners": {"topLeft": "teleport", "topRight": "custom:2", "bottomLeft": "custom:x"},
+            "customActions": [{"id": 1, "name": "x", "type": "teleport"}, {"id": 2, "name": "y", "type": "app", "app": "Safari"}]}"#;
+        let (s, _) = Settings::parse(json).unwrap();
+        assert_eq!(s.sensitivity, 1.0);
+        assert_eq!(s.custom_actions.len(), 1);
+        assert_eq!(s.corners.all(), [CornerAction::Off, CornerAction::Custom(2), CornerAction::Off, CornerAction::Off]);
+    }
+
+    #[test]
+    fn corner_actions_keep_their_saved_names() {
+        for (a, name) in BUILT_IN.into_iter().chain([(CornerAction::Custom(12), "custom:12")]) {
+            assert_eq!(String::from(a), name);
+            assert_eq!(CornerAction::from(name.to_string()), a);
+        }
+    }
+
+    #[test]
+    fn a_patch_cant_write_custom_actions() {
+        let s = Settings::default()
+            .patched(&serde_json::json!({
+                "sensitivity": 9.0, "schemaVersion": 1, "corners": {"topLeft": "custom:3"},
+                "customActions": [{"id": 3, "name": "x", "type": "shell", "command": "echo hi"}]
+            }))
+            .unwrap();
+        assert_eq!(s.sensitivity, 3.0);
+        assert_eq!(s.corners.top_left, CornerAction::Custom(3));
+        assert!(s.custom_actions.is_empty());
+        assert_eq!(s.schema_version, SCHEMA);
     }
 }

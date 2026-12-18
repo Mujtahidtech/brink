@@ -692,6 +692,19 @@ mod tests {
     }
 
     #[test]
+    fn a_corner_can_run_a_custom_action() {
+        use crate::settings::Corners;
+        let mut s = Settings { corners: Corners { bottom_right: CornerAction::Custom(4), ..Corners::default() }, ..Default::default() };
+        let mut e = Engine::new();
+        // The engine only names the action; `custom::resolve` decides what it means.
+        let all = double_tap(&mut e, &s, 0.96, 0.05);
+        assert_eq!(all.iter().filter(|x| **x == Effect::Action(CornerAction::Custom(4))).count(), 1);
+        assert!(all.contains(&Effect::CornerFired(Corner::BottomRight)));
+        s.quick_mute = false;
+        assert!(!double_tap(&mut e, &s, 0.96, 0.05).iter().any(|x| matches!(x, Effect::Action(_))));
+    }
+
+    #[test]
     fn taps_in_two_different_corners_are_not_a_double_tap() {
         use crate::settings::Corners;
         let s = Settings { corners: Corners { top_left: CornerAction::Mute, ..Corners::default() }, ..Default::default() };
