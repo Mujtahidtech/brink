@@ -22,3 +22,11 @@ Upstream corners offer 11 fixed assignable actions. Haffa's first real different
 ## Out of scope
 
 Per-app profiles / gesture lab (Slice 4), i18n (Slice 5), release/notarization/version bump/repo rename, launching against real permissions without Mahmoud.
+
+## Working rules
+
+Branch slice-3/custom-actions, draft PR early, push after every commit, CI green, account MahmoudSaber1 only, upstream fetch-only, small reviewable commits, no telemetry, nothing leaves the Mac.
+
+## Acceptance
+
+pnpm test/build pass with exact outputs in PR; CI green; evidence for each action type + shell opt-in gating + import stripping; manual test plan for Mahmoud; stop at PR-ready for review.
