@@ -201,8 +201,8 @@ liquid-glass[data-renderer="webgl"][data-ready] [glass] { background: transparen
 
 /* ---------- tiles ---------- */
 /* Control Center style: a glass tile, a small disc that lights up orange when the feature is on. */
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-.tile { display: flex; align-items: center; gap: 9px; height: 50px; padding: 0 10px; border-radius: 14px; text-align: start; }
+.tiles { display: grid; grid-template-columns: minmax(0, auto) minmax(0, auto); gap: 8px; margin-bottom: 8px; }
+.tile { display: flex; align-items: center; gap: 7px; height: 50px; padding: 0 8px; border-radius: 14px; text-align: start; }
 .disc {
   flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   color: var(--sub); background: rgba(0, 0, 0, 0.07); transition: background 0.2s, color 0.2s, box-shadow 0.2s;
