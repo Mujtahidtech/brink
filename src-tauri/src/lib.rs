@@ -1,5 +1,6 @@
 mod custom;
 mod engine;
+mod lab;
 #[cfg(target_os = "macos")]
 mod mac;
 mod profiles;
@@ -32,6 +33,8 @@ pub struct Shared {
     pub engine: Mutex<Engine>,
     pub mouse_engine: Mutex<Engine>,
     pub windows: Mutex<windows::WindowGestures>,
+    /// The gesture lab, while it is on. Off at every start and whenever the panel closes.
+    lab: Mutex<Option<lab::Lab>>,
     app: OnceLock<AppHandle>,
 }
 
@@ -44,6 +47,7 @@ impl Shared {
             engine: Mutex::new(Engine::new()),
             mouse_engine: Mutex::new(Engine::new()),
             windows: Mutex::new(windows::WindowGestures::new()),
+            lab: Mutex::new(None),
             app: OnceLock::new(),
         }
     }
@@ -82,12 +86,22 @@ impl Shared {
             }
         }
         drop(front);
+        self.lab(|l| Some(l.show(&[], clock(), self.engine.lock().status(), &next.settings)));
         #[cfg(target_os = "macos")]
         if before.settings.enabled && !next.settings.enabled {
             // Let go of the pointer if a slide was under way.
             let mut effects = self.engine.lock().reset();
             effects.extend(self.mouse_engine.lock().reset());
             mac::input::apply(self, effects);
+        }
+    }
+
+    /// While the gesture lab is on, sends the panel the picture `f` makes, if any. Snapshots go
+    /// to the panel only and are kept nowhere.
+    pub fn lab(&self, f: impl FnOnce(&mut lab::Lab) -> Option<lab::Snapshot>) {
+        let mut lab = self.lab.lock();
+        if let (Some(shot), Some(app)) = (lab.as_mut().and_then(f), self.app.get()) {
+            let _ = app.emit_to(PANEL, "haffa://lab", shot);
         }
     }
 
@@ -329,6 +343,24 @@ async fn list_apps() -> Vec<AppInfo> {
     Vec::new()
 }
 
+/// Switches the gesture lab on or off, and returns its first picture. It only runs while the
+/// panel is open.
+#[tauri::command]
+fn set_lab(shared: tauri::State<'_, Arc<Shared>>, on: bool) -> Option<lab::Snapshot> {
+    let mut lab = shared.lab.lock();
+    *lab = (on && PANEL_OPEN.load(Ordering::SeqCst)).then(lab::Lab::default);
+    let status = shared.engine.lock().status();
+    lab.as_mut().map(|l| l.show(&[], clock(), status, &shared.active().settings))
+}
+
+/// Seconds on the clock the gesture engine uses.
+fn clock() -> f64 {
+    #[cfg(target_os = "macos")]
+    return mac::input::now();
+    #[cfg(not(target_os = "macos"))]
+    0.0
+}
+
 /// Names of the user's Shortcuts, so the panel can suggest them and warn about an unknown one.
 /// None when macOS can't say.
 #[tauri::command]
@@ -389,6 +421,9 @@ fn ms() -> u64 {
 fn hide_panel(w: &WebviewWindow) {
     if PANEL_OPEN.swap(false, Ordering::SeqCst) {
         LAST_HIDE.store(ms(), Ordering::SeqCst);
+    }
+    if let Some(shared) = w.try_state::<Arc<Shared>>() {
+        *shared.lab.lock() = None;
     }
     let _ = w.hide();
     let _ = w.emit("haffa://visible", false);
@@ -463,6 +498,7 @@ pub fn run() {
             save_profile,
             delete_profile,
             list_apps,
+            set_lab,
             list_shortcuts,
             request_access,
             open_url,

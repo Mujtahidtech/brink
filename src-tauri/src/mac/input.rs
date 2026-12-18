@@ -69,7 +69,13 @@ extern "C" fn on_frame(dev: MTDeviceRef, touches: *const MTTouch, n: i32, _ts: f
 
     let mods = super::system::modifiers();
     let engine = if mouse { &shared.mouse_engine } else { &shared.engine };
-    let effects = engine.lock().frame(&contacts, now(), mods, settings);
+    let (effects, status) = {
+        let mut e = engine.lock();
+        (e.frame(&contacts, now(), mods, settings), e.status())
+    };
+    if !mouse {
+        shared.lab(|l| l.frame(&contacts, now(), status, settings));
+    }
     if !effects.is_empty() {
         if !mouse {
             output::set_active_device(id);
@@ -297,7 +303,11 @@ pub fn start(shared: Arc<Shared>) -> bool {
             let active = ticker.active();
             let s = &active.settings;
             let t = now();
-            let mut effects = ticker.engine.lock().tick(t, s);
+            let (mut effects, status) = {
+                let mut e = ticker.engine.lock();
+                (e.tick(t, s), e.status())
+            };
+            ticker.lab(|l| l.tick(t, status, s));
             effects.extend(ticker.mouse_engine.lock().tick(t, &mouse_settings(s)));
             if !effects.is_empty() {
                 apply(&ticker, effects);
