@@ -192,7 +192,7 @@
   "profiles.separator": ", ",
   "profiles.same": "Same ({value})",
   "profiles.app": "App",
-  "profiles.app.other": "Other (enter its bundle ID)",
+  "profiles.otherApp": "Other (enter its bundle ID)",
   "profiles.app.running": "Running",
   "profiles.app.installed": "Installed",
   "profiles.bundleId": "Bundle ID",

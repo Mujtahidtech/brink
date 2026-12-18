@@ -78,7 +78,7 @@ function renderApps() {
   if (editingProfile?.id) taken.delete(editingProfile.id.toLowerCase());
   const free = knownApps.filter((a) => !taken.has(a.bundleId.toLowerCase()));
   const group = (label, running) => make("optgroup", { label }, ...free.filter((a) => a.running === running).map((a) => option(a.bundleId, a.name)));
-  $("#p-app").replaceChildren(option("", t("profiles.app.other")), group(t("profiles.app.running"), true), group(t("profiles.app.installed"), false));
+  $("#p-app").replaceChildren(option("", t("profiles.otherApp")), group(t("profiles.app.running"), true), group(t("profiles.app.installed"), false));
   matchApp();
 }
 

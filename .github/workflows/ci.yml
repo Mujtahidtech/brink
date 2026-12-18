@@ -39,21 +39,14 @@ jobs:
       - name: Lint
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
+      - name: Licence texts are up to date
+        run: pnpm licenses --check
       - name: Test
         run: pnpm test
       - name: Build (unsigned app bundle)
         run: pnpm build:local
       - name: Check the bundle
-        run: |
-          app=src-tauri/target/release/bundle/macos/Haffa.app
-          id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")
-          name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$app/Contents/Info.plist")
-          echo "bundle id: $id, name: $name"
-          test "$id" = "tech.mujtahid.haffa"
-          test "$name" = "Haffa"
-          for f in icon.icns LICENSE NOTICE THIRD_PARTY_LICENSES.md LICENSE-liquid-glass; do
-            test -f "$app/Contents/Resources/$f" || { echo "missing $f"; exit 1; }
-          done
+        run: scripts/check-bundle.sh src-tauri/target/release/bundle/macos/Haffa.app arm64
       - name: No updater, no upstream endpoints
         run: |
           # Haffa makes no network requests: no updater plugin, key or endpoint may come back.

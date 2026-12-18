@@ -271,7 +271,7 @@ function processBackdrop(g, width, height, dark, mask, tone) {
   const f = dark ? FLOOR.dark : FLOOR.light;
   const img = g.getImageData(0, 0, width, height);
   const d = img.data;
-  const t = f.toward;
+  const to = f.toward;
   const [br, bg, bb] = tone.base;
   for (let i = 0; i < d.length; i += 4) {
     // 1. tone (sRGB 0..1)
@@ -285,9 +285,9 @@ function processBackdrop(g, width, height, dark, mask, tone) {
     const m = mask[i + 3] / 255;
     if (m > 0) {
       const L = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
-      let a = dark ? (L > f.target ? (L - f.target) / (L - t) : 0) : L < f.target ? (f.target - L) / (t - L) : 0;
+      let a = dark ? (L > f.target ? (L - f.target) / (L - to) : 0) : L < f.target ? (f.target - L) / (to - L) : 0;
       a = Math.min(1, a) * m;
-      r += (t - r) * a; gg += (t - gg) * a; b += (t - b) * a;
+      r += (to - r) * a; gg += (to - gg) * a; b += (to - b) * a;
     }
     d[i] = fromLin[(r * 4095) | 0];
     d[i + 1] = fromLin[(gg * 4095) | 0];

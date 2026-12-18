@@ -208,7 +208,7 @@
   "profiles.separator": "، ",
   "profiles.same": "كالمعتاد ({value})",
   "profiles.app": "التطبيق",
-  "profiles.app.other": "آخر (أدخل معرّف الحزمة)",
+  "profiles.otherApp": "آخر (أدخل معرّف الحزمة)",
   "profiles.app.running": "قيد التشغيل",
   "profiles.app.installed": "مثبّتة",
   "profiles.bundleId": "معرّف الحزمة",

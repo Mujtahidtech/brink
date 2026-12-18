@@ -60,7 +60,7 @@ function drawLab(shot) {
     );
   }
   for (const r of $$("#lab-zones rect")) r.classList.toggle("on", r.dataset.zone === shot.zone || r.dataset.zone === shot.corner);
-  $("#lab-touches").replaceChildren(...shot.touches.map((t) => svg("circle", { cx: padX(t.x), cy: padY(t.y), r: 9 })));
+  $("#lab-touches").replaceChildren(...shot.touches.map((at) => svg("circle", { cx: padX(at.x), cy: padY(at.y), r: 9 })));
   for (const el of $$("#lab-phases [data-phase]")) el.classList.toggle("on", el.dataset.phase === shot.phase);
   const n = shot.touches.length;
   $("#lab-fingers").textContent = n === 1 ? t("lab.fingerAt", { x: Math.round(shot.touches[0].x * 100), y: Math.round(shot.touches[0].y * 100) }) : tn("lab.fingers", n);
