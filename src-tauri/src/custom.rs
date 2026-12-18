@@ -4,13 +4,15 @@
 
 use crate::settings::{CornerAction, Settings};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::time::Duration;
 
 const MAX_NAME: usize = 60;
 const MAX_ACTIONS: usize = 100;
 const MAX_IMPORT_BYTES: usize = 256 * 1024;
-/// Version of the exported JSON.
-const EXPORT_VERSION: u32 = 1;
+/// Version of the exported JSON. 1: actions only (Slice 3). 2: actions have ids, and app profiles
+/// refer to them.
+const EXPORT_VERSION: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -69,7 +71,7 @@ pub struct Problem {
     pub message: String,
 }
 
-fn problem(field: &'static str, message: &str) -> Problem {
+pub(crate) fn problem(field: &'static str, message: &str) -> Problem {
     Problem { field, message: message.into() }
 }
 
@@ -198,10 +200,11 @@ impl Settings {
         Ok(id)
     }
 
-    /// Ids a corner still points at are skipped too, so a new action never lands on a corner
-    /// by accident.
+    /// Ids a corner still points at, here or in a profile, are skipped too, so a new action
+    /// never lands on a corner by accident.
     pub(crate) fn next_action_id(&self) -> u32 {
-        let in_corners = self.corners.all().into_iter().filter_map(|a| match a {
+        let in_profiles = self.profiles.iter().flat_map(|p| p.corners.all()).flatten();
+        let in_corners = self.corners.all().into_iter().chain(in_profiles).filter_map(|a| match a {
             CornerAction::Custom(id) => Some(id),
             _ => None,
         });
@@ -217,14 +220,20 @@ impl Settings {
                 *c = CornerAction::Off;
             }
         }
+        for c in self.profiles.iter_mut().flat_map(|p| p.corners.all_mut()) {
+            if *c == Some(CornerAction::Custom(id)) {
+                *c = Some(CornerAction::Off);
+            }
+        }
     }
 
+    /// The user's actions and app profiles, as JSON.
     pub fn export_actions(&self) -> String {
-        let actions: Vec<&Draft> = self.custom_actions.iter().map(|a| &a.draft).collect();
-        serde_json::to_string_pretty(&serde_json::json!({ "haffaActions": EXPORT_VERSION, "actions": actions })).unwrap_or_default()
+        let file = serde_json::json!({ "haffaActions": EXPORT_VERSION, "actions": self.custom_actions, "profiles": self.profiles });
+        serde_json::to_string_pretty(&file).unwrap_or_default()
     }
 
-    /// Adds the actions in an exported file. Shell commands (whatever `allow_shell` says) and
+    /// Adds the actions and app profiles in an exported file. Shell commands (whatever `allow_shell` says) and
     /// addresses with an app's own scheme are never added here: they come back in
     /// `Imported::held`, and each one has to be read and added by the user (through
     /// `put_action`).
@@ -234,6 +243,8 @@ impl Settings {
             #[serde(rename = "haffaActions")]
             version: u32,
             actions: Vec<serde_json::Value>,
+            #[serde(default)]
+            profiles: Vec<serde_json::Value>,
         }
         if json.len() > MAX_IMPORT_BYTES {
             return Err("That is too long to be a Haffa export".into());
@@ -243,14 +254,19 @@ impl Settings {
             return Err("That export comes from a newer Haffa".into());
         }
         let mut out = Imported::default();
+        // The file's action ids, and what they are here (see `import_profiles`).
+        let mut links: HashMap<u32, Option<u32>> = HashMap::new();
         for (i, v) in file.actions.into_iter().enumerate() {
             let label =
                 v.get("name").and_then(|n| n.as_str()).map_or_else(|| format!("Action {}", i + 1), |n| n.chars().take(MAX_NAME).collect());
+            let file_id = v.get("id").and_then(|n| n.as_u64()).and_then(|n| u32::try_from(n).ok());
+            let mut here = None;
             let Ok(draft) = serde_json::from_value::<Draft>(v).map(Draft::trimmed) else {
                 out.skipped.push(format!("{label}: Haffa doesn't know this kind of action"));
                 continue;
             };
-            if self.custom_actions.iter().any(|a| a.draft == draft) {
+            if let Some(a) = self.custom_actions.iter().find(|a| a.draft == draft) {
+                here = (!draft.needs_confirming()).then_some(a.id);
                 out.skipped.push(format!("{label}: already in your list"));
             } else if let Some(p) = draft.problems().first() {
                 out.skipped.push(format!("{label}: {}", p.message));
@@ -258,11 +274,18 @@ impl Settings {
                 out.held.push(draft);
             } else {
                 match self.put_action(None, draft) {
-                    Ok(_) => out.added += 1,
+                    Ok(id) => {
+                        out.added += 1;
+                        here = Some(id);
+                    }
                     Err(p) => out.skipped.push(format!("{label}: {}", p[0].message)),
                 }
             }
+            if let Some(id) = file_id {
+                links.entry(id).or_insert(here);
+            }
         }
+        self.import_profiles(file.profiles, &links, &mut out);
         Ok(out)
     }
 }
@@ -274,6 +297,10 @@ pub struct Imported {
     pub held: Vec<Draft>,
     /// Why other entries were left out, one line each.
     pub skipped: Vec<String>,
+    /// App profiles added.
+    pub profiles: usize,
+    /// What the user should know about the added profiles, one line each.
+    pub notes: Vec<String>,
 }
 
 // ---------- from a corner to what runs ----------
@@ -702,7 +729,7 @@ mod tests {
     #[test]
     fn import_refuses_anything_that_isnt_an_export() {
         let mut s = Settings::default();
-        for bad in ["", "nope", "[]", r#"{"actions":[]}"#, r#"{"haffaActions":2,"actions":[]}"#] {
+        for bad in ["", "nope", "[]", r#"{"actions":[]}"#, r#"{"haffaActions":3,"actions":[]}"#] {
             assert!(s.import_actions(bad).is_err(), "{bad}");
         }
         assert!(s.import_actions(&" ".repeat(MAX_IMPORT_BYTES + 1)).is_err());

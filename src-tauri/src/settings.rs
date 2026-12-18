@@ -1,4 +1,5 @@
 use crate::custom::CustomAction;
+use crate::profiles::Profile;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -150,6 +151,10 @@ pub struct Settings {
     pub custom_actions: Vec<CustomAction>,
     /// Lets custom actions run shell commands. Off until the user turns it on.
     pub allow_shell: bool,
+    /// What differs in single apps. Changed only through `put_profile`, `remove_profile` and
+    /// `import_actions`, which check them.
+    #[serde(deserialize_with = "readable_profiles")]
+    pub profiles: Vec<Profile>,
     pub media_strip: bool,
     /// Slide the top edge left/right for the keyboard backlight.
     pub top_strip: bool,
@@ -189,18 +194,27 @@ pub struct Settings {
     pub onboarded: bool,
 }
 
-/// Version of the settings file. 1: Slices 1 and 2, which wrote no version. 2: custom actions.
-const SCHEMA: u32 = 2;
+/// Version of the settings file. 1: Slices 1 and 2, which wrote no version. 2: custom actions. 3: app
+/// profiles.
+const SCHEMA: u32 = 3;
 
-/// Skips actions this version can't read, so one of them can't reset every other setting.
-fn readable_actions<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<CustomAction>, D::Error> {
+/// Skips entries this version can't read, so one of them can't reset every other setting.
+fn readable<'de, D: serde::Deserializer<'de>, T: serde::de::DeserializeOwned>(d: D, what: &str) -> Result<Vec<T>, D::Error> {
     let all = Vec::<serde_json::Value>::deserialize(d)?;
     let n = all.len();
-    let ok: Vec<CustomAction> = all.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
+    let ok: Vec<T> = all.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
     if ok.len() < n {
-        log::warn!("haffa: {} custom action(s) in settings can't be read, ignored", n - ok.len());
+        log::warn!("haffa: {} {what}(s) in settings can't be read, ignored", n - ok.len());
     }
     Ok(ok)
+}
+
+fn readable_actions<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<CustomAction>, D::Error> {
+    readable(d, "custom action")
+}
+
+fn readable_profiles<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Profile>, D::Error> {
+    readable(d, "app profile")
 }
 
 impl Default for Settings {
@@ -213,6 +227,7 @@ impl Default for Settings {
             corners: Corners::default(),
             custom_actions: Vec::new(),
             allow_shell: false,
+            profiles: Vec::new(),
             media_strip: true,
             top_strip: true,
             reverse_swipe: false,
@@ -244,8 +259,10 @@ impl Default for Settings {
     }
 }
 
+/// Haffa's bundle ID.
+pub const HAFFA_ID: &str = "tech.mujtahid.haffa";
 /// Haffa's settings folder, under `~/Library/Application Support`.
-const SETTINGS_DIR: &str = "tech.mujtahid.haffa";
+const SETTINGS_DIR: &str = HAFFA_ID;
 /// Upstream Brink's settings folder. Read once to migrate, never written or deleted.
 const LEGACY_SETTINGS_DIR: &str = "in.zerowing.brink";
 
@@ -310,6 +327,10 @@ impl Settings {
             o.remove("customActions");
             o.remove("allowShell");
         }
+        if version < 3 {
+            // Version 2 had no profiles. Without any, every app gets the settings it always had.
+            v.as_object_mut()?.remove("profiles");
+        }
         let (mut s, repaired) = serde_json::from_value::<Settings>(v).ok()?.clamped().with_unique_ids();
         s.schema_version = SCHEMA;
         Some((s, repaired || version < SCHEMA))
@@ -341,12 +362,12 @@ impl Settings {
         (self, changed)
     }
 
-    /// These settings with the panel's changes. Custom actions have their own commands, which
-    /// check them, so a patch can't touch them.
+    /// These settings with the panel's changes. Custom actions and profiles have their own
+    /// commands, which check them, so a patch can't touch them.
     pub fn patched(&self, patch: &serde_json::Value) -> Result<Self, String> {
         let mut merged = serde_json::to_value(self).map_err(|e| e.to_string())?;
         if let (Some(dst), Some(src)) = (merged.as_object_mut(), patch.as_object()) {
-            for (k, v) in src.iter().filter(|(k, _)| !matches!(k.as_str(), "customActions" | "schemaVersion")) {
+            for (k, v) in src.iter().filter(|(k, _)| !matches!(k.as_str(), "customActions" | "profiles" | "schemaVersion")) {
                 dst.insert(k.clone(), v.clone());
             }
         }
@@ -366,6 +387,7 @@ impl Settings {
         // Brink never had these, and its file's version isn't Haffa's.
         s.schema_version = SCHEMA;
         s.custom_actions.clear();
+        s.profiles.clear();
         s.allow_shell = false;
         s.onboarded = false;
         s.save_to(&Self::path_in(home));
@@ -509,10 +531,11 @@ mod tests {
         assert_eq!(s.corners.all(), [CornerAction::MissionControl, CornerAction::Mute, CornerAction::Off, CornerAction::LockScreen]);
         assert!(s.custom_actions.is_empty() && !s.allow_shell);
 
-        // On disk: the version and the two new settings, and every old value as it was.
+        // On disk: the version and the three new settings, and every old value as it was.
         let mut after: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let o = after.as_object_mut().unwrap();
-        assert_eq!(o.remove("schemaVersion"), Some(2.into()));
+        assert_eq!(o.remove("schemaVersion"), Some(3.into()));
+        assert_eq!(o.remove("profiles"), Some(serde_json::json!([])));
         assert_eq!(o.remove("customActions"), Some(serde_json::json!([])));
         assert_eq!(o.remove("allowShell"), Some(false.into()));
         let near = |v: &serde_json::Value| v.as_f64().map(|f| (f * 1000.0).round());
@@ -574,7 +597,7 @@ mod tests {
 
     #[test]
     fn a_newer_settings_file_is_used_but_never_written() {
-        let json = r#"{"schemaVersion": 3, "sensitivity": 1.0, "gestureLab": {"x": 1}}"#;
+        let json = r#"{"schemaVersion": 4, "sensitivity": 1.0, "nextThing": {"x": 1}}"#;
         let (s, after) = load_change_save(json);
         assert_eq!(s.sensitivity, 1.0);
         assert!(s.is_newer());
@@ -584,9 +607,9 @@ mod tests {
     #[test]
     fn a_newer_file_this_version_cant_read_is_left_alone() {
         for json in [
-            r#"{"schemaVersion": 3, "sensitivity": "high"}"#,
+            r#"{"schemaVersion": 4, "sensitivity": "high"}"#,
             r#"{"schemaVersion": 99999999999, "sensitivity": 1.0}"#,
-            r#"{"schemaVersion": "3.1", "sensitivity": 1.0}"#,
+            r#"{"schemaVersion": "4.1", "sensitivity": 1.0}"#,
         ] {
             let (s, after) = load_change_save(json);
             assert!(s.is_newer(), "{json}");
@@ -596,7 +619,7 @@ mod tests {
 
     #[test]
     fn this_versions_file_is_still_written() {
-        let (s, after) = load_change_save(r#"{"schemaVersion": 2, "sensitivity": 1.0}"#);
+        let (s, after) = load_change_save(r#"{"schemaVersion": 3, "sensitivity": 1.0}"#);
         assert!(!s.is_newer());
         assert!(Settings::parse(after.as_bytes()).unwrap().0.swap_sides);
     }
@@ -630,12 +653,54 @@ mod tests {
         let s = Settings::default()
             .patched(&serde_json::json!({
                 "sensitivity": 9.0, "schemaVersion": 1, "corners": {"topLeft": "custom:3"},
-                "customActions": [{"id": 3, "name": "x", "type": "shell", "command": "echo hi"}]
+                "customActions": [{"id": 3, "name": "x", "type": "shell", "command": "echo hi"}],
+                "profiles": [{"bundleId": "com.apple.Safari"}]
             }))
             .unwrap();
         assert_eq!(s.sensitivity, 3.0);
         assert_eq!(s.corners.top_left, CornerAction::Custom(3));
-        assert!(s.custom_actions.is_empty());
+        assert!(s.custom_actions.is_empty() && s.profiles.is_empty());
         assert_eq!(s.schema_version, SCHEMA);
+    }
+
+    #[test]
+    fn slice_3_settings_upgrade_and_keep_everything() {
+        let v2 = serde_json::json!({
+            "schemaVersion": 2, "sensitivity": 1.5, "allowShell": true, "quickMute": true,
+            "corners": { "topLeft": "custom:1", "topRight": "mute", "bottomLeft": "off", "bottomRight": "lockScreen" },
+            "customActions": [{ "id": 1, "name": "Hi", "type": "shell", "command": "echo hi" }],
+            // Nothing Slice 3 wrote: no profile may come out of a version 2 file.
+            "profiles": [{ "bundleId": "com.apple.Safari", "enabled": false }]
+        });
+        let home = temp_home();
+        let path = Settings::path_in(&home);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, v2.to_string()).unwrap();
+        let s = Settings::load_from(&home);
+        assert!(s.profiles.is_empty() && s.allow_shell);
+        assert_eq!(s.custom_actions.len(), 1);
+
+        let after: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!((&after["schemaVersion"], &after["profiles"]), (&3.into(), &serde_json::json!([])));
+        for k in ["sensitivity", "allowShell", "quickMute", "corners", "customActions"] {
+            assert_eq!(after[k], v2[k], "{k}");
+        }
+        assert!(!Settings::parse(&std::fs::read(&path).unwrap()).unwrap().1, "upgraded once");
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn profiles_survive_a_restart_and_one_unreadable_profile_doesnt_lose_the_rest() {
+        let json = r#"{"schemaVersion": 3, "sensitivity": 1.0, "profiles": [
+            {"bundleId": 7}, {"enabled": true},
+            {"bundleId": "com.apple.Safari", "name": "Safari", "enabled": false, "topStrip": false,
+             "corners": {"topLeft": "lockScreen", "topRight": "off", "bottomLeft": "teleport"}}]}"#;
+        let (s, after) = load_change_save(json);
+        assert_eq!((s.sensitivity, s.profiles.len()), (1.0, 1));
+        let p = &s.profiles[0];
+        assert!(!p.enabled && p.top_strip == Some(false) && p.media_strip.is_none());
+        // "Nothing" and "same as everywhere" stay different things.
+        assert_eq!(p.corners.all(), [Some(CornerAction::LockScreen), Some(CornerAction::Off), Some(CornerAction::Off), None]);
+        assert_eq!(Settings::parse(after.as_bytes()).unwrap().0.profiles, s.profiles);
     }
 }

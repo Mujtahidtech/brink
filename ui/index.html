@@ -136,7 +136,7 @@
       <div class="card list">
         <div id="action-list"></div>
         <div class="item" id="no-actions"><div class="txt"><span>Make your own actions for the corners: run a Shortcut, open an app or address, or press a key combo</span></div></div>
-        <div class="item links"><button data-action="action-new">New action</button><button data-action="actions-import">Import</button><button data-action="actions-export" id="export-btn">Export</button></div>
+        <div class="item links"><button data-action="action-new">New action</button><button data-action="actions-import">Import</button><button data-action="actions-export" id="export-btn" title="Your actions and app profiles">Export</button></div>
       </div>
       <div class="card list">
         <label class="item"><div class="txt"><b>Allow shell commands</b><span>Lets your actions run commands on this Mac. Off is safer</span></div><input type="checkbox" class="switch" id="allow-shell" /></label>
@@ -144,6 +144,13 @@
           <div class="txt"><b>Turn on shell commands?</b><span>A command can do anything you can: read, change or delete your files, or send them somewhere. A double-tap runs it with no further question. Only add commands you understand.</span>
             <div class="links"><button data-action="shell-cancel">Keep off</button><button data-action="shell-on" class="danger">Turn on</button></div></div>
         </div>
+      </div>
+
+      <h6>App profiles</h6>
+      <div class="card list">
+        <div id="profile-list"></div>
+        <div class="item" id="no-profiles"><div class="txt"><span>Give an app its own corners, or switch gestures off in it. Every other app uses your everyday settings</span></div></div>
+        <div class="item links"><button data-action="profile-new">Add an app</button></div>
       </div>
 
       <h6>While sliding</h6>
@@ -185,6 +192,11 @@
       <div class="card list">
         <label class="item"><div class="txt"><b>Drag dividers</b><span>Windows side by side resize together</span></div><input type="checkbox" class="switch" data-key="dragDividers" /></label>
         <label class="item"><div class="txt"><b>Keyboard</b><span>⌃⌥ with arrows, U I J K, D F G, E T, C</span></div><input type="checkbox" class="switch" data-key="windowKeys" /></label>
+      </div>
+
+      <h6>Gesture lab</h6>
+      <div class="card list">
+        <div class="item"><div class="txt"><b>See your touches live</b><span>The zones, your fingers, and what Haffa makes of them</span></div><button class="small-btn" data-action="lab">Open</button></div>
       </div>
 
       <h6>General</h6>
@@ -235,6 +247,60 @@
       <div class="links buttons"><button data-action="action-delete" id="delete-btn" class="danger">Delete</button><button data-action="action-save" class="primary">Save</button></div>
     </section>
 
+    <!-- ================= APP PROFILE EDITOR ================= -->
+    <section class="view" id="view-profile" hidden>
+      <header class="top">
+        <button class="round back" data-g data-action="profile-cancel" title="Back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="title cut" id="profile-title">New app profile</div>
+      </header>
+      <div class="scroll">
+      <div class="card list form">
+        <div class="field"><label for="p-app">App</label><div class="select wide"><select id="p-app"></select></div></div>
+        <div class="field"><label for="p-bundle">Bundle ID</label><input id="p-bundle" type="text" maxlength="155" placeholder="com.apple.Safari" autocomplete="off" spellcheck="false" />
+          <p class="error" id="p-error" role="alert" hidden></p></div>
+      </div>
+      <div class="card list">
+        <label class="item"><div class="txt"><b>Gestures in this app</b><span>Off: the trackpad is all the app's</span></div><input type="checkbox" class="switch" id="p-enabled" /></label>
+      </div>
+      <div id="p-details">
+      <h6>Corners</h6>
+      <div class="card list">
+        <div class="item"><div class="txt"><b>Top left</b></div><label class="select"><select data-pcorner="topLeft" aria-label="Top left corner"></select></label></div>
+        <div class="item"><div class="txt"><b>Top right</b></div><label class="select"><select data-pcorner="topRight" aria-label="Top right corner"></select></label></div>
+        <div class="item"><div class="txt"><b>Bottom left</b></div><label class="select"><select data-pcorner="bottomLeft" aria-label="Bottom left corner"></select></label></div>
+        <div class="item"><div class="txt"><b>Bottom right</b></div><label class="select"><select data-pcorner="bottomRight" aria-label="Bottom right corner"></select></label></div>
+      </div>
+      <h6>Gestures</h6>
+      <div class="card list">
+        <div class="item"><div class="txt"><b>Media</b><span>Bottom edge</span></div><label class="select"><select data-pgesture="mediaStrip" aria-label="Media"></select></label></div>
+        <div class="item"><div class="txt"><b>Key light</b><span>Top edge</span></div><label class="select"><select data-pgesture="topStrip" aria-label="Key light"></select></label></div>
+        <div class="item"><div class="txt"><b>Top of a window</b><span>Two-finger swipes</span></div><label class="select"><select data-pgesture="windowGestures" aria-label="Top of a window"></select></label></div>
+        <div class="item"><div class="txt"><b>Dock</b><span>Two-finger swipes</span></div><label class="select"><select data-pgesture="dockGestures" aria-label="Dock"></select></label></div>
+      </div>
+      </div>
+      <div class="links buttons"><button data-action="profile-delete" id="profile-delete" class="danger">Delete</button><button data-action="profile-save" class="primary">Save</button></div>
+      </div>
+    </section>
+
+    <!-- ================= GESTURE LAB ================= -->
+    <section class="view" id="view-lab" hidden>
+      <header class="top">
+        <button class="round back" data-g data-action="lab-back" title="Back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="title">Gesture lab</div>
+      </header>
+      <div class="card list">
+        <label class="item"><div class="txt"><b>Show live touches</b><span>Only while this page is open. Nothing is recorded or sent anywhere</span></div><input type="checkbox" class="switch" id="lab-on" /></label>
+      </div>
+      <div class="card list lab" id="lab-live" hidden>
+        <svg id="lab-pad" viewBox="0 0 296 186" role="img" aria-label="Your trackpad, with its gesture zones and your fingers"><rect class="plate" x="0.5" y="0.5" width="295" height="185" rx="10"/><g id="lab-zones"></g><g id="lab-touches"></g></svg>
+        <div id="lab-phases"></div>
+        <p id="lab-help"></p>
+        <p id="lab-fingers"></p>
+        <ol id="lab-log" aria-label="Latest changes"></ol>
+      </div>
+      <p class="lab-note" id="lab-off">Switch it on, then touch the trackpad. Gestures keep working while you watch. It shows trackpads only, not the Magic Mouse.</p>
+    </section>
+
     <!-- ================= EXPORT / IMPORT ================= -->
     <section class="view" id="view-share" hidden>
       <header class="top">
@@ -260,6 +326,8 @@
     <i class="rim" aria-hidden="true"></i>
   </liquid-glass>
   <script src="actions.js"></script>
+  <script src="profiles.js"></script>
+  <script src="lab.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

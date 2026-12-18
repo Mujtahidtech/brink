@@ -47,13 +47,17 @@ extern "C" fn on_frame(dev: MTDeviceRef, touches: *const MTTouch, n: i32, _ts: f
     // A last frame from a device that was just let go of: not ours any more.
     let Some((id, mouse)) = DEVICES.lock().iter().find(|d| d.ptr == dev).map(|d| (d.key.0, d.mouse)) else { return 0 };
 
-    let mut settings = shared.settings.read().clone();
-    if mouse {
-        if !settings.magic_mouse {
+    let active = shared.active();
+    let for_mouse;
+    let settings = if mouse {
+        if !active.settings.magic_mouse {
             return 0;
         }
-        settings = mouse_settings(&settings);
-    }
+        for_mouse = mouse_settings(&active.settings);
+        &for_mouse
+    } else {
+        &active.settings
+    };
 
     // States 3 (make touch) and 4 (touching) are fingers actually on the glass.
     let slice = if touches.is_null() || n <= 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(touches, n as usize) } };
@@ -65,7 +69,13 @@ extern "C" fn on_frame(dev: MTDeviceRef, touches: *const MTTouch, n: i32, _ts: f
 
     let mods = super::system::modifiers();
     let engine = if mouse { &shared.mouse_engine } else { &shared.engine };
-    let effects = engine.lock().frame(&contacts, now(), mods, &settings);
+    let (effects, status) = {
+        let mut e = engine.lock();
+        (e.frame(&contacts, now(), mods, settings), e.status())
+    };
+    if !mouse {
+        shared.lab(|l| l.frame(&contacts, now(), status, settings));
+    }
     if !effects.is_empty() {
         if !mouse {
             output::set_active_device(id);
@@ -73,7 +83,7 @@ extern "C" fn on_frame(dev: MTDeviceRef, touches: *const MTTouch, n: i32, _ts: f
         apply(shared, effects);
     }
     if !mouse {
-        let outs = shared.windows.lock().frame(&contacts, now(), &settings, super::window::probe);
+        let outs = shared.windows.lock().frame(&contacts, now(), settings, super::window::probe);
         if !outs.is_empty() {
             output::set_active_device(id);
             window_outs(shared, outs);
@@ -290,10 +300,15 @@ pub fn start(shared: Arc<Shared>) -> bool {
         .name("haffa-tick".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_millis(50));
-            let s = ticker.settings.read().clone();
+            let active = ticker.active();
+            let s = &active.settings;
             let t = now();
-            let mut effects = ticker.engine.lock().tick(t, &s);
-            effects.extend(ticker.mouse_engine.lock().tick(t, &mouse_settings(&s)));
+            let (mut effects, status) = {
+                let mut e = ticker.engine.lock();
+                (e.tick(t, s), e.status())
+            };
+            ticker.lab(|l| l.tick(t, status, s));
+            effects.extend(ticker.mouse_engine.lock().tick(t, &mouse_settings(s)));
             if !effects.is_empty() {
                 apply(&ticker, effects);
             }
@@ -379,6 +394,47 @@ mod tests {
         actuator_open: None,
         actuator_actuate: None,
     };
+
+    /// The whole way from "this app came to the front" to what a gesture does, on one engine
+    /// that is never restarted.
+    #[test]
+    fn switching_apps_switches_what_a_corner_does() {
+        use crate::engine::{Key, Mods};
+        use crate::profiles::Profile;
+        use crate::settings::CornerAction;
+        let profile = |v| serde_json::from_value::<Profile>(v).unwrap();
+        let mut s = Settings::default();
+        s.put_profile(None, profile(serde_json::json!({ "bundleId": "com.apple.Safari", "corners": { "topRight": "spotlight" } })))
+            .unwrap();
+        s.put_profile(None, profile(serde_json::json!({ "bundleId": "com.apple.dt.Xcode", "enabled": false }))).unwrap();
+        let shared = Shared::new(s);
+        let mut t = 0.0;
+        let mut double_tap = || -> Vec<Effect> {
+            let mut all = Vec::new();
+            for _ in 0..2 {
+                for (contacts, dt) in [(vec![Contact { id: 1, x: 0.95, y: 0.95 }], 0.05), (vec![], 0.1)] {
+                    all.extend(shared.engine.lock().frame(&contacts, t, Mods::default(), &shared.active().settings));
+                    t += dt;
+                }
+            }
+            t += 1.0;
+            all.into_iter().filter(|e| matches!(e, Effect::Key { .. } | Effect::Action(_))).collect()
+        };
+        let mute = Effect::Key { key: Key::Mute, quarter: false };
+        let front = |id: &str| shared.set_front(Some(id.into()));
+
+        assert_eq!(double_tap(), [mute], "global before any app is known");
+        front("com.apple.Safari");
+        assert_eq!(double_tap(), [Effect::Action(CornerAction::Spotlight)]);
+        front("com.apple.mail");
+        assert_eq!(double_tap(), [mute], "no profile: global");
+        front("com.apple.dt.Xcode");
+        assert_eq!(double_tap(), [], "switched off in this app");
+        front("com.apple.Safari");
+        shared.settings.write().remove_profile("com.apple.Safari");
+        shared.refresh();
+        assert_eq!(double_tap(), [mute], "deleting a profile works at once too");
+    }
 
     #[test]
     fn wakes_and_reconnects_leave_one_registration_and_no_leaks() {

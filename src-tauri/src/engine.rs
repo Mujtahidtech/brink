@@ -107,6 +107,51 @@ enum Zone {
     Corner(Corner),
 }
 
+impl Zone {
+    fn name(self) -> &'static str {
+        match self {
+            Zone::Side(Side::Left) => "left",
+            Zone::Side(Side::Right) => "right",
+            Zone::Side(Side::Top) => "top",
+            Zone::Side(Side::Bottom) | Zone::Bottom => "bottom",
+            Zone::Corner(Corner::TopLeft) => "topLeft",
+            Zone::Corner(Corner::TopRight) => "topRight",
+            Zone::Corner(Corner::BottomLeft) => "bottomLeft",
+            Zone::Corner(Corner::BottomRight) => "bottomRight",
+        }
+    }
+}
+
+/// The engine's state by name, for the gesture lab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Phase {
+    Idle,
+    Candidate,
+    Sliding,
+    Lost,
+    Spent,
+}
+
+/// What the engine is doing: its state, and the zone that is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Status {
+    pub phase: Phase,
+    pub zone: Option<&'static str>,
+    /// The corner the finger landed in as well, when a corner lies on an edge.
+    pub corner: Option<&'static str>,
+}
+
+/// Where a gesture can start.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+pub struct ZoneRect {
+    pub zone: &'static str,
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Slide {
     side: Side,
@@ -187,6 +232,42 @@ impl Engine {
             (Side::Right, false) | (Side::Left, true) => Control::Volume,
             _ => Control::Brightness,
         }
+    }
+
+    pub fn status(&self) -> Status {
+        let (phase, zone, corner) = match self.state {
+            State::Idle => (Phase::Idle, None, None),
+            State::Candidate { zone, corner, .. } => (Phase::Candidate, Some(zone), corner),
+            State::Sliding(sl) => (Phase::Sliding, Some(Zone::Side(sl.side)), None),
+            State::Lost { slide, .. } => (Phase::Lost, Some(Zone::Side(slide.side)), None),
+            State::Spent { .. } => (Phase::Spent, None, None),
+        };
+        Status { phase, zone: zone.map(Zone::name), corner: corner.map(|k| Zone::Corner(k).name()) }
+    }
+
+    /// The zones `zone_at` answers with, as rectangles. Corners overlap edges: the first
+    /// rectangle that holds a point is the one that counts.
+    pub fn zones(s: &Settings) -> Vec<ZoneRect> {
+        if !s.enabled {
+            return Vec::new();
+        }
+        let (w, strip, top) = (s.edge_width, Self::strip(s), s.active_area.max_start_y());
+        let (l, r, b, t) = (CORNER_X, 1.0 - CORNER_X, CORNER_Y, 1.0 - CORNER_Y);
+        let corner = |k, x0, y0, x1, y1| (Self::corner_action(k, s) != CornerAction::Off, Zone::Corner(k), x0, y0, x1, y1);
+        [
+            corner(Corner::TopLeft, 0.0, t, l, 1.0),
+            corner(Corner::TopRight, r, t, 1.0, 1.0),
+            corner(Corner::BottomLeft, 0.0, 0.0, l, b),
+            corner(Corner::BottomRight, r, 0.0, 1.0, b),
+            (true, Zone::Side(Side::Left), 0.0, 0.0, w, top),
+            (true, Zone::Side(Side::Right), 1.0 - w, 0.0, 1.0, top),
+            (s.media_strip, Zone::Bottom, w, 0.0, 1.0 - w, strip),
+            (s.top_strip, Zone::Side(Side::Top), w, 1.0 - strip, 1.0 - w, 1.0),
+        ]
+        .into_iter()
+        .filter(|z| z.0)
+        .map(|(_, zone, x0, y0, x1, y1)| ZoneRect { zone: zone.name(), x0, y0, x1, y1 })
+        .collect()
     }
 
     fn axis(side: Side, c: &Contact) -> f32 {
@@ -611,6 +692,36 @@ mod tests {
             all.extend(e.frame(&one(x, y), i as f64 * 0.01, Mods::default(), s));
         }
         all
+    }
+
+    /// The lab draws `zones`; the engine asks `zone_at`. They must agree everywhere.
+    #[test]
+    fn the_zones_drawn_are_the_zones_used() {
+        use crate::settings::Corners;
+        let all_corners = Corners {
+            top_left: CornerAction::Mute,
+            top_right: CornerAction::Mute,
+            bottom_left: CornerAction::Mute,
+            bottom_right: CornerAction::Mute,
+        };
+        for s in [
+            Settings::default(),
+            Settings { corners: all_corners, edge_width: 0.03, ..Default::default() },
+            Settings { corners: all_corners, edge_width: 0.15, active_area: ActiveArea::Half, ..Default::default() },
+            Settings { quick_mute: false, active_area: ActiveArea::Quarter, ..Default::default() },
+            Settings { media_strip: false, top_strip: false, ..Default::default() },
+        ] {
+            let zones = Engine::zones(&s);
+            for i in 0..200 {
+                for j in 0..200 {
+                    // Between round numbers, so no point lies exactly on a border.
+                    let (x, y) = ((i as f32 + 0.37) / 200.0, (j as f32 + 0.37) / 200.0);
+                    let drawn = zones.iter().find(|z| x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1).map(|z| z.zone);
+                    assert_eq!(drawn, Engine::zone_at(one(x, y)[0], &s).map(Zone::name), "{x} {y}");
+                }
+            }
+        }
+        assert!(Engine::zones(&Settings { enabled: false, ..Default::default() }).is_empty());
     }
 
     #[test]

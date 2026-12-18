@@ -46,6 +46,7 @@ function describeAction(s, a) {
 function renderActions(s) {
   $("#allow-shell").checked = !!s.allowShell;
   if (s.allowShell) $("#shell-confirm").hidden = true;
+  $("#export-btn").disabled = !(s.customActions || []).length && !(s.profiles || []).length;
   // Rebuilt only when something changed, so an open menu isn't pulled away.
   const key = JSON.stringify([s.customActions, s.allowShell]);
   if (renderActions.key === key) return;
@@ -70,7 +71,6 @@ function renderActions(s) {
     }),
   );
   $("#no-actions").hidden = own.length > 0;
-  $("#export-btn").disabled = !own.length;
 }
 
 // ---------- editor ----------
@@ -168,7 +168,8 @@ async function deleteEdited() {
   const btn = $("#delete-btn");
   if (!btn.dataset.sure) {
     const value = `custom:${editing.id}`;
-    const used = Object.keys(CORNER_NAMES).filter((k) => state.settings.corners[k] === value);
+    const everywhere = [state.settings, ...(state.settings.profiles || [])]; // app profiles use it too
+    const used = everywhere.flatMap((s) => Object.keys(CORNER_NAMES).filter((k) => s.corners[k] === value));
     btn.dataset.sure = "1";
     btn.textContent = used.length ? `Delete? It's on ${used.length} corner${used.length > 1 ? "s" : ""}` : "Really delete?";
     resetDelete.timer = setTimeout(resetDelete, 4000);
@@ -189,10 +190,10 @@ function closeEditor(view) {
 // ---------- export and import ----------
 
 async function openShare(exporting) {
-  $("#share-title").textContent = exporting ? "Export actions" : "Import actions";
+  $("#share-title").textContent = exporting ? "Export" : "Import";
   $("#share-hint").textContent = exporting
-    ? "Copy this and keep it or share it. It holds everything in your actions, shell commands too."
-    : "Paste an export. Shell commands, and addresses that open other apps, are left out until you add them yourself.";
+    ? "Copy this and keep it or share it. It holds your app profiles and everything in your actions, shell commands too."
+    : "Paste an export. Shell commands, and addresses that open other apps, are left out until you add them yourself. An app that has a profile here keeps it.";
   const text = $("#share-text");
   text.readOnly = exporting;
   text.value = exporting ? await api.invoke("export_actions") : "";
@@ -225,7 +226,8 @@ async function runImport() {
     render();
     const line = (textContent) => make("p", { className: "hint", textContent });
     $("#share-result").replaceChildren(
-      line(`${r.added} action${r.added === 1 ? "" : "s"} added.`),
+      line(`${r.added} action${r.added === 1 ? "" : "s"} and ${r.profiles} app profile${r.profiles === 1 ? "" : "s"} added.`),
+      ...r.notes.map((s) => line(`${s}.`)),
       ...r.skipped.map((s) => line(`Skipped ${s}.`)),
       ...(r.held.length ? [line("Left out. These can run commands or make other apps do things. Read each one, and add it only if you trust it:")] : []),
       ...r.held.map(heldAction),
@@ -308,7 +310,7 @@ function mockActions(cmd, args, s) {
   const isShell = (a) => a.type === "shell";
   switch (cmd) {
     case "list_shortcuts": return ["Start Focus", "Morning"];
-    case "export_actions": return JSON.stringify({ haffaActions: 1, actions: s.customActions.map(({ id, ...a }) => a) }, null, 2);
+    case "export_actions": return JSON.stringify({ haffaActions: 2, actions: s.customActions, profiles: s.profiles }, null, 2);
     case "save_action": {
       const a = args.action, { field } = ACTION_TYPES[a.type], problems = [];
       if (!a.name.trim()) problems.push({ field: "name", message: "Give it a name" });
@@ -322,15 +324,15 @@ function mockActions(cmd, args, s) {
     }
     case "delete_action":
       s.customActions = s.customActions.filter((a) => a.id !== args.id);
-      for (const k in s.corners) if (s.corners[k] === `custom:${args.id}`) s.corners[k] = "off";
+      for (const { corners } of [s, ...s.profiles]) for (const k in corners) if (corners[k] === `custom:${args.id}`) corners[k] = "off";
       return s;
     case "import_actions": {
       let file;
       try { file = JSON.parse(args.json); } catch { throw "That isn't a Haffa actions export"; }
       const risky = (a) => isShell(a) || (a.type === "url" && !/^(https?|mailto):/i.test(a.url));
       const safe = file.actions.filter((a) => !risky(a));
-      for (const action of safe) mockActions("save_action", { id: null, action }, s);
-      return { added: safe.length, held: file.actions.filter(risky), skipped: [], settings: s };
+      for (const { id, ...action } of safe) mockActions("save_action", { id: null, action }, s);
+      return { added: safe.length, held: file.actions.filter(risky), skipped: [], profiles: 0, notes: [], settings: s };
     }
   }
   return null;

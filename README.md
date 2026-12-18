@@ -26,6 +26,31 @@ an address.
 
 Hold Shift-Option while sliding for quarter steps. Settings live in the menu bar panel.
 
+## App profiles
+
+Settings → App profiles → Add an app. Pick an app, or enter its bundle ID (`osascript -e 'id of app
+"Safari"'` prints it). While that app is in front, its profile can:
+
+- give any corner another action, or none;
+- turn the media edge, the key light edge, window gestures or Dock gestures on or off;
+- switch every gesture off, so the trackpad is all the app's. Haffa's window shortcuts
+  (Control-Option keys) are off there too.
+
+Anything set to "Same" follows your global settings, and so does every app without a profile. The
+change is immediate when you switch apps. Opening Haffa's panel keeps the profile of the app behind
+it, and the panel's header shows which one is in use. Pausing Haffa pauses it everywhere.
+
+The log has a line for each profile switch (`haffa: profile com.apple.Safari`, `haffa: profile
+global`). Apps without a profile are never named in it.
+
+## Gesture lab
+
+Settings → Gesture lab shows your trackpad live: the zones where gestures start, your fingers, and
+what the engine makes of them (ready, deciding, sliding, finger lost, ignored). Use it to see why a
+gesture did or didn't start. It is off until you switch it on and stops when you leave the page or
+the panel closes. Touches are drawn and forgotten: none are saved, logged or sent anywhere. It
+shows trackpads, not the Magic Mouse.
+
 ## Custom actions
 
 Settings → Custom actions → New action, or "New action…" in a corner's menu. An action can:
@@ -47,10 +72,11 @@ ignored. Haffa stops a command after 60 seconds (a Shortcut after 10 minutes), t
 everything it started. Background jobs (`&`) end with their command, and quitting Haffa stops
 whatever is still running.
 
-**Export and Import** move actions between Macs as JSON text that you copy and paste. An import
+**Export and Import** move actions and app profiles between Macs as JSON text that you copy and paste. An import
 never adds a shell command, or an address other than `http`, `https` and `mailto` (an app's own
 scheme can make that app do something). It shows you each one it left out, and you add the ones
-you trust.
+you trust. An app that already has a profile keeps it, and an imported profile's corners only get
+actions that came with it: a corner whose action was left out does nothing until you set it.
 
 A corner whose action was deleted, is invalid or is switched off does nothing, and the log says
 why. The log has an action's number, never its name, address or command. Export includes your
@@ -115,10 +141,12 @@ HTML and JavaScript.
 | `src-tauri/src/engine.rs` | The gesture engine: trackpad frames in, effects out. Pure Rust with no macOS calls, so it's fully unit-tested. Start here. |
 | `src-tauri/src/windows.rs` | The window-gesture recognizer, also pure. |
 | `src-tauri/src/watchdog.rs` | When to register the trackpad again: after sleep, a reconnect, or a device that stopped. Pure too. |
+| `src-tauri/src/profiles.rs` | App profiles: from the app in front to the settings in force. Pure too. |
+| `src-tauri/src/lab.rs` | What the gesture lab shows, from engine frames. Pure too. |
 | `src-tauri/src/settings.rs` | Every setting and its default. |
 | `src-tauri/src/mac/` | The macOS side: raw touches (MultitouchSupport), keys and haptics, levels, DDC/CI, media, the HUD, window moves. |
 | `src-tauri/helper/nowplaying.m` | A small helper that reads and controls Now Playing (macOS only lets Apple processes read it, so it runs inside `/usr/bin/perl`). |
-| `ui/` | The menu bar panel (`index.html`, `app.js`) and the level HUD (`hud.html`, `hud.js`). |
+| `ui/` | The menu bar panel (`index.html`, `app.js`, and `actions.js`, `profiles.js`, `lab.js` for their pages) and the level HUD (`hud.html`, `hud.js`). |
 | `assets-src/icon/` | The icon sources (SVG). `scripts/make-icons.swift` renders them. |
 | `scripts/` | Icon rendering and the third-party licence list. |
 

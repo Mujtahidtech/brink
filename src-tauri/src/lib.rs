@@ -1,7 +1,9 @@
 mod custom;
 mod engine;
+mod lab;
 #[cfg(target_os = "macos")]
 mod mac;
+mod profiles;
 mod settings;
 mod watchdog;
 mod windows;
@@ -9,6 +11,7 @@ mod windows;
 use custom::{Draft, Imported, Problem};
 use engine::{Control, Engine};
 use parking_lot::{Mutex, RwLock};
+use profiles::{Active, InForce, Profile};
 use serde::Serialize;
 use settings::{Appearance, Settings};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -21,26 +24,85 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 const PANEL: &str = "panel";
 
 pub struct Shared {
+    /// The user's settings. After changing them, call `refresh`.
     pub settings: RwLock<Settings>,
+    /// The app in front, by bundle ID.
+    front: Mutex<Option<String>>,
+    /// What the gestures use: `settings` with the profile of the app in front.
+    active: RwLock<Arc<Active>>,
     pub engine: Mutex<Engine>,
     pub mouse_engine: Mutex<Engine>,
     pub windows: Mutex<windows::WindowGestures>,
+    /// The gesture lab, while it is on. Off at every start and whenever the panel closes.
+    lab: Mutex<Option<lab::Lab>>,
     app: OnceLock<AppHandle>,
 }
 
 impl Shared {
     fn new(settings: Settings) -> Self {
         Self {
+            active: RwLock::new(Arc::new(profiles::resolve(&settings, None))),
+            front: Mutex::new(None),
             settings: RwLock::new(settings),
             engine: Mutex::new(Engine::new()),
             mouse_engine: Mutex::new(Engine::new()),
             windows: Mutex::new(windows::WindowGestures::new()),
+            lab: Mutex::new(None),
             app: OnceLock::new(),
         }
     }
 
     pub fn app(&self) -> Option<AppHandle> {
         self.app.get().cloned()
+    }
+
+    /// The settings in force for the app in front.
+    pub fn active(&self) -> Arc<Active> {
+        self.active.read().clone()
+    }
+
+    /// Another app came to the front: its profile applies from the next touch on.
+    pub fn set_front(&self, bundle_id: Option<String>) {
+        *self.front.lock() = bundle_id;
+        self.refresh();
+    }
+
+    /// Works out the settings in force again, after a change of settings or of the app in front.
+    fn refresh(&self) {
+        let front = self.front.lock(); // held throughout, so two changes can't finish out of order
+        let next = Arc::new(profiles::resolve(&self.settings.read(), front.as_deref()));
+        let before = std::mem::replace(&mut *self.active.write(), next.clone());
+        if before.profile != next.profile {
+            // Only apps the user made a profile for are ever named here.
+            match &next.profile {
+                Some(p) if before.profile.as_ref().is_none_or(|b| b.bundle_id != p.bundle_id) => {
+                    log::info!("haffa: profile {}{}", p.bundle_id, if p.enabled { "" } else { " (gestures off)" });
+                }
+                Some(_) => {}
+                None => log::info!("haffa: profile global"),
+            }
+            if let Some(app) = self.app.get() {
+                let _ = app.emit("haffa://profile", &next.profile);
+            }
+        }
+        drop(front);
+        self.lab(|l| Some(l.show(&[], clock(), self.engine.lock().status(), &next.settings)));
+        #[cfg(target_os = "macos")]
+        if before.settings.enabled && !next.settings.enabled {
+            // Let go of the pointer if a slide was under way.
+            let mut effects = self.engine.lock().reset();
+            effects.extend(self.mouse_engine.lock().reset());
+            mac::input::apply(self, effects);
+        }
+    }
+
+    /// While the gesture lab is on, sends the panel the picture `f` makes, if any. Snapshots go
+    /// to the panel only and are kept nowhere.
+    pub fn lab(&self, f: impl FnOnce(&mut lab::Lab) -> Option<lab::Snapshot>) {
+        let mut lab = self.lab.lock();
+        if let (Some(shot), Some(app)) = (lab.as_mut().and_then(f), self.app.get()) {
+            let _ = app.emit_to(PANEL, "haffa://lab", shot);
+        }
     }
 
     /// Haffa's level HUD with the percentage.
@@ -127,6 +189,8 @@ fn trusted() -> bool {
 #[serde(rename_all = "camelCase")]
 struct AppState {
     settings: Settings,
+    /// The profile in force, if the app in front has one.
+    profile: Option<InForce>,
     levels: Levels,
     trusted: bool,
     version: String,
@@ -140,6 +204,7 @@ fn get_state(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>) -> AppState 
     AppState {
         newer_settings: settings.is_newer(),
         settings,
+        profile: shared.active().profile.clone(),
         levels: levels(),
         trusted: trusted(),
         version: app.package_info().version.to_string(),
@@ -183,6 +248,7 @@ fn set_settings(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>, patch: se
     let next = before.patched(&patch)?;
     next.save();
     *shared.settings.write() = next.clone();
+    shared.refresh();
 
     if before.open_at_login != next.open_at_login {
         let al = app.autolaunch();
@@ -194,14 +260,6 @@ fn set_settings(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>, patch: se
     if before.appearance != next.appearance {
         apply_appearance(&app, next.appearance);
     }
-    if before.enabled && !next.enabled {
-        #[cfg(target_os = "macos")]
-        {
-            let mut effects = shared.engine.lock().reset();
-            effects.extend(shared.mouse_engine.lock().reset());
-            mac::input::apply(&shared, effects);
-        }
-    }
     Ok(next)
 }
 
@@ -210,6 +268,8 @@ fn update<R>(shared: &Shared, f: impl FnOnce(&mut Settings) -> R) -> R {
     let mut s = shared.settings.write();
     let r = f(&mut s);
     s.save();
+    drop(s);
+    shared.refresh();
     r
 }
 
@@ -245,10 +305,60 @@ struct ImportDone {
     settings: Settings,
 }
 
-/// Adds exported actions, except shell commands: those come back for the user to confirm.
+/// Adds exported actions and app profiles, except shell commands and the like: those come back
+/// for the user to confirm.
 #[tauri::command]
 fn import_actions(shared: tauri::State<'_, Arc<Shared>>, json: String) -> Result<ImportDone, String> {
     update(&shared, |s| s.import_actions(&json).map(|result| ImportDone { result, settings: s.clone() }))
+}
+
+/// Adds an app's profile, or replaces the one for `editing`. The error lists what to fix.
+#[tauri::command]
+fn save_profile(shared: tauri::State<'_, Arc<Shared>>, editing: Option<String>, profile: Profile) -> Result<Settings, Vec<Problem>> {
+    update(&shared, |s| s.put_profile(editing.as_deref(), profile).map(|()| s.clone()))
+}
+
+#[tauri::command]
+fn delete_profile(shared: tauri::State<'_, Arc<Shared>>, bundle_id: String) -> Settings {
+    update(&shared, |s| {
+        s.remove_profile(&bundle_id);
+        s.clone()
+    })
+}
+
+/// Apps to pick from when adding a profile.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub bundle_id: String,
+    pub name: String,
+    pub running: bool,
+}
+
+#[tauri::command]
+async fn list_apps() -> Vec<AppInfo> {
+    #[cfg(target_os = "macos")]
+    return mac::workspace::apps();
+    #[cfg(not(target_os = "macos"))]
+    Vec::new()
+}
+
+/// Switches the gesture lab on or off, and returns its first picture. It only runs while the
+/// panel is open.
+#[tauri::command]
+fn set_lab(shared: tauri::State<'_, Arc<Shared>>, on: bool) -> Option<lab::Snapshot> {
+    let mut lab = shared.lab.lock();
+    *lab = (on && PANEL_OPEN.load(Ordering::SeqCst)).then(lab::Lab::default);
+    let status = shared.engine.lock().status();
+    lab.as_mut().map(|l| l.show(&[], clock(), status, &shared.active().settings))
+}
+
+/// Seconds on the clock the gesture engine uses.
+fn clock() -> f64 {
+    #[cfg(target_os = "macos")]
+    return mac::input::now();
+    #[cfg(not(target_os = "macos"))]
+    0.0
 }
 
 /// Names of the user's Shortcuts, so the panel can suggest them and warn about an unknown one.
@@ -311,6 +421,9 @@ fn ms() -> u64 {
 fn hide_panel(w: &WebviewWindow) {
     if PANEL_OPEN.swap(false, Ordering::SeqCst) {
         LAST_HIDE.store(ms(), Ordering::SeqCst);
+    }
+    if let Some(shared) = w.try_state::<Arc<Shared>>() {
+        *shared.lab.lock() = None;
     }
     let _ = w.hide();
     let _ = w.emit("haffa://visible", false);
@@ -382,6 +495,10 @@ pub fn run() {
             delete_action,
             export_actions,
             import_actions,
+            save_profile,
+            delete_profile,
+            list_apps,
+            set_lab,
             list_shortcuts,
             request_access,
             open_url,
@@ -444,6 +561,8 @@ pub fn run() {
                 if !mac::input::start(shared.clone()) {
                     log::error!("haffa: could not start trackpad input");
                 }
+                let front = shared.clone();
+                mac::workspace::observe_front(move |id| front.set_front(id));
                 mac::window::start_dividers(shared.clone());
                 let hook = shared.clone();
                 mac::output::set_hook(move |h| mac::window::on_event(&hook, h));

@@ -9,11 +9,12 @@ const HAPTICS = ["off", "light", "medium", "strong"];
 
 const mockState = {
   settings: {
-    enabled: true, haptic: "medium", quickMute: true, corners: { topLeft: "off", topRight: "mute", bottomLeft: "off", bottomRight: "off" }, customActions: [], allowShell: false, mediaStrip: true, topStrip: true, reverseSwipe: false, tapToPlay: false, bottomSeek: true,
+    enabled: true, haptic: "medium", quickMute: true, corners: { topLeft: "off", topRight: "mute", bottomLeft: "off", bottomRight: "off" }, customActions: [], allowShell: false, profiles: [], mediaStrip: true, topStrip: true, reverseSwipe: false, tapToPlay: false, bottomSeek: true,
     sensitivity: 2, edgeWidth: 0.12, swapSides: false, activeArea: "anywhere", requireModifier: false,
     freezeCursor: true, fineControl: true, preciseSliding: false, appearance: "dark", backdrop: "ribbons", openAtLogin: true,
     magicMouse: false, windowGestures: true, dockGestures: true, dragDividers: true, windowKeys: false, levelHud: true, monitorBrightness: true, onboarded: true,
   },
+  profile: null,
   levels: { volume: 0.62, brightness: 0.48, muted: false },
   trusted: true,
   version: "1.0.0",
@@ -34,7 +35,8 @@ const api = {
       Object.assign(mockState.settings, args.patch);
       return Promise.resolve(structuredClone(mockState.settings));
     }
-    return Promise.resolve().then(() => structuredClone(mockActions(cmd, args, mockState.settings)));
+    if (cmd === "set_lab") return Promise.resolve(mockLab(args.on));
+    return Promise.resolve().then(() => structuredClone(mockProfiles(cmd, args, mockState.settings) ?? mockActions(cmd, args, mockState.settings)));
   },
   listen(ev, fn) {
     if (!mock) return T.event.listen(ev, (e) => fn(e.payload));
@@ -154,6 +156,7 @@ function renderControls() {
   $("#haptic-label").textContent = s.haptic[0].toUpperCase() + s.haptic.slice(1);
   $("#corners-label").textContent = editingCorners ? "Pick an action" : cornersLabel(s);
   renderActions(s);
+  renderProfiles(s);
   $$("select[data-corner]").forEach((el) => {
     const a = cornerAt(s, el.dataset.corner);
     el.value = a;
@@ -182,8 +185,10 @@ function renderControls() {
 
 function renderStatus() {
   const chip = $("#status");
-  chip.className = `chip ${!state.trusted ? "warn" : !state.settings.enabled ? "off" : ""}`;
-  chip.querySelector("span").textContent = !state.trusted ? "Needs access" : state.settings.enabled ? "Ready" : "Paused";
+  const p = state.profile; // the app in front has its own
+  chip.className = `chip ${!state.trusted ? "warn" : !state.settings.enabled || (p && !p.enabled) ? "off" : ""}`;
+  const ready = p ? (p.enabled ? `${p.name} profile` : `Off in ${p.name}`) : "Ready";
+  chip.querySelector("span").textContent = !state.trusted ? "Needs access" : state.settings.enabled ? ready : "Paused";
   $("#guide").hidden = state.trusted && state.settings.onboarded;
   $("#newer-settings").hidden = !state.newerSettings;
   $("#step-access").classList.toggle("done", state.trusted);
@@ -308,7 +313,7 @@ function ribbon(theme) {
 
 // Text and icons, and how far around each the backdrop must clear the contrast floor.
 const LEGIBLE = [
-  [".view:not([hidden]) .word, .view:not([hidden]) .title, .view:not([hidden]) .ver, .view:not([hidden]) h6", 6],
+  [".view:not([hidden]) .word, .view:not([hidden]) .title, .view:not([hidden]) .ver, .view:not([hidden]) h6, .view:not([hidden]) .lab-note", 6],
   [".view:not([hidden]) .readout", 8],
   // Inside glass the face refracts a little from around the words, so reach further.
   [".view:not([hidden]) .chip, .view:not([hidden]) .strip, .view:not([hidden]) .cc-slider, .view:not([hidden]) .list, .view:not([hidden]) .tile, .view:not([hidden]) .round, .view:not([hidden]) .cap .pct, .view:not([hidden]) .cap .glyph, .view:not([hidden]) .guide", 12],
@@ -512,6 +517,7 @@ $$(".tile[data-tile]").forEach((t) =>
 );
 
 function showView(name) {
+  if (name !== "lab" && labOn) setLab(false);
   for (const v of $$(".view")) v.hidden = v.id !== `view-${name}`;
   syncGlass();
   fit();
@@ -534,6 +540,12 @@ document.addEventListener("click", async (e) => {
     case "source": return api.invoke("open_url", { url: "https://github.com/Mujtahidtech/brink" });
     case "license": return api.invoke("open_url", { url: "https://github.com/Mujtahidtech/brink/blob/main/LICENSE" });
     case "enabled": return patch({ enabled: !state.settings.enabled });
+    case "lab": return renderLab(), showView("lab");
+    case "lab-back": return showView("settings");
+    case "profile-new": return openProfile();
+    case "profile-save": return saveProfile();
+    case "profile-delete": return deleteProfile();
+    case "profile-cancel": return closeProfile();
     default: return onActionButton(a.dataset.action);
   }
 });
@@ -643,4 +655,6 @@ async function boot() {
 }
 
 initActions();
+initProfiles();
+initLab();
 boot();
