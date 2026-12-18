@@ -379,3 +379,28 @@ h6 { font-size: 11px; font-weight: 700; color: var(--sub); padding: 12px 6px 6px
 .toast[hidden] { display: none; }
 
 
+/* ---------- app profiles ---------- */
+.chip span { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title.cut { min-width: 0; }
+.tag { margin-left: 6px; padding: 1px 6px; border-radius: 99px; font-size: 10px; font-style: normal; font-weight: 600; color: #fff; background: var(--signal); }
+#profile-list:not(:empty) + #no-profiles + .links { border-top: 0.5px solid var(--line); }
+#view-profile .item .select select { width: 152px; text-overflow: ellipsis; }
+#view-profile .list + #p-details h6:first-child { padding-top: 12px; }
+
+/* ---------- gesture lab ---------- */
+.lab { margin-top: 8px; padding: 12px; }
+#lab-pad { display: block; width: 100%; height: auto; stroke: none; }
+#lab-pad .plate { fill: var(--line); stroke: var(--faint); stroke-width: 1; }
+#lab-zones rect { fill: rgba(255, 90, 26, 0.13); stroke: rgba(255, 90, 26, 0.5); stroke-width: 1; }
+#lab-zones rect.on { fill: rgba(255, 90, 26, 0.5); }
+#lab-touches circle { fill: var(--text); opacity: 0.8; stroke: var(--menu); stroke-width: 2; }
+#lab-phases { display: flex; gap: 4px; margin: 10px 0 8px; }
+#lab-phases span { flex: 1 1 auto; text-align: center; padding: 4px 0; border-radius: 99px; font-size: 10.5px; font-weight: 600; color: var(--sub); background: var(--line); white-space: nowrap; }
+#lab-phases span.on { color: #fff; background: var(--signal); }
+.lab p, .lab-note { font-size: 11px; line-height: 1.4; color: var(--sub); }
+/* Fixed heights, so the panel doesn't jump while fingers move. */
+#lab-help { height: 31px; color: var(--text); }
+#lab-fingers { font-variant-numeric: tabular-nums; }
+#lab-log { list-style: none; height: 100px; margin-top: 8px; padding-top: 7px; border-top: 0.5px solid var(--line); font-size: 11px; line-height: 15px; overflow: hidden; }
+#lab-log li:not(:first-child) { color: var(--sub); }
+.lab-note { padding: 10px 6px 2px; text-shadow: 0 1px 6px var(--shade); }

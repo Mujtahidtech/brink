@@ -4,6 +4,23 @@ Haffa's changes. Upstream Brink's history up to 1.0.11 is in the git log.
 
 ## Unreleased
 
+### Slice 4: app profiles and the gesture lab
+
+- App profiles: give an app its own corner actions, or switch single gestures or all of them off
+  while it is in front. What a profile doesn't set, and every app without one, follows the global
+  settings. Pick the app from a list or enter its bundle ID.
+- Profiles switch as soon as another app comes to the front, with no restart and no extra
+  permission. Each switch is in the log, which names only apps that have a profile.
+- Gesture lab (Settings → Gesture lab): the trackpad live, with its zones, your fingers and each
+  change of the engine's state. Off until you switch it on, off again when the page or the panel
+  closes, and nothing is recorded or sent anywhere.
+- The settings file is version 3. Versions 1 and 2 upgrade by themselves and keep every value. A
+  file from a newer Haffa is still never written over.
+- Export and import include app profiles. The rules for imported actions are unchanged; an
+  imported profile never replaces one you have, and its corners only get actions from that
+  import, never a held-back one. Exports are version 2: Slice 3 builds refuse them, and Slice 3
+  exports still import.
+
 ### Slice 3: custom actions
 
 - Make your own corner actions: run a Shortcut, open an app or an address, press a key combo, or

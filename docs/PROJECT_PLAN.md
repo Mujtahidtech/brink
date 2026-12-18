@@ -90,10 +90,13 @@ panel (NSGlassEffectView on macOS 26), Open at Login, auto-update
 - Slice 1: merged (Mujtahidtech/brink#1). Product is now Haffa (حافة),
   bundle ID `tech.mujtahid.haffa`, updater removed. Spec: docs/SLICE1_SPEC.md.
 - Slice 2: merged (Mujtahidtech/brink#2). Spec: docs/SLICE2_SPEC.md.
-- Slice 3: implemented on branch `slice-3/custom-actions`, PR
-  Mujtahidtech/brink#3, awaiting Zatona's review and Mahmoud's merge word.
-  Corners only: they are the one gesture with an assignable action today.
-  Test on the Mac still to do. Spec: docs/SLICE3_SPEC.md.
+- Slice 3: merged (Mujtahidtech/brink#3). Corners only: they are the one
+  gesture with an assignable action today. Spec: docs/SLICE3_SPEC.md.
+- Slice 4: implemented on branch `slice-4/profiles-gesture-lab`, PR
+  Mujtahidtech/brink#4, awaiting Zatona's review and Mahmoud's merge word.
+  Profiles cover corners and gesture switches; other jobs for an edge (like
+  timeline scrub or tab switch) are still an idea. Test on the Mac still to
+  do. Spec: docs/SLICE4_SPEC.md.
 - Decisions 1-3 below are settled (fork under GPL-3.0, name Haffa, repo
   Mujtahidtech/brink for now). 4-5 are still open.
 
