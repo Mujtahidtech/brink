@@ -1,0 +1,80 @@
+# Builds what a release hands out. It publishes nothing: no GitHub Release, no upload anywhere but
+# this run's own artifacts. Publishing is a person's step, after Mahmoud's word: docs/RELEASING.md.
+#
+# On a version tag it keeps the files with the run. On a pull request that touches the release
+# tooling it is a dry run: everything is built and checked, and nothing is kept.
+name: Release files
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/build.sh
+      - scripts/check-bundle.sh
+      - scripts/release-files.sh
+      - scripts/third-party-licenses.py
+      - src-tauri/tauri.conf.json
+      - src-tauri/Cargo.lock
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  files:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      # Actions are pinned to commits here: this job makes the files people will run.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is this version, on main
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "::error::tag $GITHUB_REF_NAME, but the app is version $version"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::the tagged commit isn't on main"; exit 1; }
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Licence texts are up to date
+        run: pnpm licenses --check
+      - name: Test
+        run: pnpm test
+      - name: Build for Apple silicon and Intel
+        env:
+          # Ad hoc: seals the app so macOS can tell if it was changed. It names no developer, and
+          # nothing is notarized (that needs an Apple Developer account).
+          APPLE_SIGNING_IDENTITY: "-"
+        run: pnpm build:universal
+      - name: Check the app
+        run: |
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/Haffa.app
+          scripts/check-bundle.sh "$app" arm64 x86_64
+          codesign --verify --deep --strict --verbose=2 "$app"
+      - name: Collect the files
+        run: scripts/release-files.sh dist
+      - name: Sizes and checksums
+        run: ls -l dist && cat dist/SHA256SUMS
+      - name: Keep them with this run
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: haffa-${{ github.ref_name }}
+          path: dist/
+          if-no-files-found: error
