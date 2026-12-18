@@ -4,6 +4,16 @@ Haffa's changes. Upstream Brink's history up to 1.0.11 is in the git log.
 
 ## Unreleased
 
+### Slice 2: reliability
+
+- Gestures keep working after sleep: on wake Haffa registers the trackpad again and starts from
+  a clean gesture state (upstream issue brink-releases#2). Sleep, wake and every registration
+  are in the log.
+- Trackpads and Magic Mice can disconnect and reconnect without a restart.
+- A private macOS API that changes turns off the feature that needs it, with a log line,
+  instead of crashing Haffa. The keyboard light then falls back to its keys.
+- Removed the `release` command, whose script was already gone.
+
 ### Slice 1: rebrand to Haffa
 
 - Renamed to Haffa (حافة), bundle ID `tech.mujtahid.haffa`. Settings, log and cache folders

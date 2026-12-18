@@ -59,6 +59,7 @@ fn dock(notification: &str, fallback_app: &str) {
     type SendFn = unsafe extern "C" fn(CFStringRef, *const c_void);
     let f = lookup("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", "CoreDockSendNotification");
     if f.is_null() {
+        log::warn!("haffa: CoreDockSendNotification is missing, opening {fallback_app} instead");
         let _ = std::process::Command::new("/usr/bin/open").args(["-a", fallback_app]).status();
         return;
     }
@@ -88,6 +89,7 @@ fn lock() {
     type LockFn = unsafe extern "C" fn() -> i32;
     let f = lookup("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login", "SACLockScreenImmediate");
     if f.is_null() {
+        log::warn!("haffa: SACLockScreenImmediate is missing, sleeping the display instead");
         // Sleeping the display locks it when a password is required after sleep.
         let _ = std::process::Command::new("/usr/bin/pmset").arg("displaysleepnow").status();
         return;

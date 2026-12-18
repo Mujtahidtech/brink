@@ -45,6 +45,9 @@ fn remote() -> Option<&'static Remote> {
         }
         let f = |n: &std::ffi::CStr| {
             let p = dlsym(lib, n.as_ptr());
+            if p.is_null() {
+                log::warn!("haffa: private symbol {n:?} is missing, scrubbing without the helper is off");
+            }
             (!p.is_null()).then_some(p)
         };
         Some(Remote {

@@ -54,6 +54,9 @@ fn api() -> Option<&'static Api> {
         }
         let f = |n: &CStr| {
             let p = dlsym(lib, n.as_ptr());
+            if p.is_null() {
+                log::warn!("haffa: private symbol {n:?} is missing, DDC/CI is off");
+            }
             (!p.is_null()).then_some(p)
         };
         Some(Api {

@@ -1284,6 +1284,7 @@ dependencies = [
 name = "haffa"
 version = "1.0.11"
 dependencies = [
+ "cc",
  "log",
  "objc2",
  "objc2-foundation",

@@ -87,10 +87,11 @@ panel (NSGlassEffectView on macOS 26), Open at Login, auto-update
 ## Status (2026-12-12)
 
 - Slice 0: done (audit).
-- Slice 1: implemented on branch `slice-1/rebrand-haffa`, draft PR
-  Mujtahidtech/brink#1, awaiting Shadow's review and Mahmoud's «ادمج».
-  Product is now Haffa (حافة), bundle ID `tech.mujtahid.haffa`, updater
-  removed, new icon, About/NOTICE/licences, CI. Spec: docs/SLICE1_SPEC.md.
+- Slice 1: merged (Mujtahidtech/brink#1). Product is now Haffa (حافة),
+  bundle ID `tech.mujtahid.haffa`, updater removed. Spec: docs/SLICE1_SPEC.md.
+- Slice 2: implemented on branch `slice-2/reliability`, PR
+  Mujtahidtech/brink#2, awaiting Shadow's review and Mahmoud's «ادمج».
+  Real sleep/wake test on the Mac still to do. Spec: docs/SLICE2_SPEC.md.
 - Decisions 1-3 below are settled (fork under GPL-3.0, name Haffa, repo
   Mujtahidtech/brink for now). 4-5 are still open.
 

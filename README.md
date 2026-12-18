@@ -80,6 +80,7 @@ HTML and JavaScript.
 |---|---|
 | `src-tauri/src/engine.rs` | The gesture engine: trackpad frames in, effects out. Pure Rust with no macOS calls, so it's fully unit-tested. Start here. |
 | `src-tauri/src/windows.rs` | The window-gesture recognizer, also pure. |
+| `src-tauri/src/watchdog.rs` | When to register the trackpad again: after sleep, a reconnect, or a device that stopped. Pure too. |
 | `src-tauri/src/settings.rs` | Every setting and its default. |
 | `src-tauri/src/mac/` | The macOS side: raw touches (MultitouchSupport), keys and haptics, levels, DDC/CI, media, the HUD, window moves. |
 | `src-tauri/helper/nowplaying.m` | A small helper that reads and controls Now Playing (macOS only lets Apple processes read it, so it runs inside `/usr/bin/perl`). |
@@ -89,7 +90,9 @@ HTML and JavaScript.
 
 Some macOS frameworks Haffa uses are private (MultitouchSupport, DisplayServices,
 CoreBrightness, MediaRemote). They're opened at runtime with `dlopen`, so a missing symbol on a
-future macOS turns a feature off instead of crashing the app.
+future macOS turns a feature off instead of crashing the app. Calls to private Objective-C
+classes go through `src-tauri/src/mac/guard.rs`, which does the same for a missing selector or an
+exception. Either way the log says what is off.
 
 ## Contributing
 

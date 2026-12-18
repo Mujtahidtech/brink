@@ -75,6 +75,7 @@ pub struct Multitouch {
     pub is_builtin: Option<unsafe extern "C" fn(MTDeviceRef) -> bool>,
     pub get_device_id: Option<unsafe extern "C" fn(MTDeviceRef, *mut u64) -> i32>,
     pub get_family_id: Option<unsafe extern "C" fn(MTDeviceRef, *mut i32) -> i32>,
+    pub get_service: Option<unsafe extern "C" fn(MTDeviceRef) -> u32>,
     pub actuator_create: Option<unsafe extern "C" fn(u64) -> CFTypeRef>,
     pub actuator_open: Option<unsafe extern "C" fn(CFTypeRef) -> i32>,
     pub actuator_actuate: Option<unsafe extern "C" fn(CFTypeRef, i32, u32, f32, f32) -> i32>,
@@ -107,20 +108,32 @@ pub unsafe fn dlopen_now(path: *const c_char) -> *mut c_void {
 
 fn open(path: &str) -> *mut c_void {
     let c = CString::new(path).unwrap();
-    unsafe { dlopen(c.as_ptr(), RTLD_NOW) }
+    let lib = unsafe { dlopen(c.as_ptr(), RTLD_NOW) };
+    if lib.is_null() {
+        log::warn!("haffa: {path} can't be opened, what needs it is off");
+    }
+    lib
 }
 
 unsafe fn sym<T: Copy>(lib: *mut c_void, name: &str) -> Option<T> {
+    sym_any(lib, &[name])
+}
+
+/// The first of `names` the library has (some moved to a new name). Missing: logged, and what
+/// needs it stays off.
+unsafe fn sym_any<T: Copy>(lib: *mut c_void, names: &[&str]) -> Option<T> {
     if lib.is_null() {
         return None;
     }
-    let c = CString::new(name).unwrap();
-    let p = dlsym(lib, c.as_ptr());
-    if p.is_null() {
-        None
-    } else {
-        Some(std::mem::transmute_copy::<*mut c_void, T>(&p))
+    for name in names {
+        let c = CString::new(*name).unwrap();
+        let p = dlsym(lib, c.as_ptr());
+        if !p.is_null() {
+            return Some(std::mem::transmute_copy::<*mut c_void, T>(&p));
+        }
     }
+    log::warn!("haffa: private symbol {} is missing, what needs it is off", names.join(" / "));
+    None
 }
 
 pub fn multitouch() -> Option<&'static Multitouch> {
@@ -137,6 +150,7 @@ pub fn multitouch() -> Option<&'static Multitouch> {
             is_builtin: sym(lib, "MTDeviceIsBuiltIn"),
             get_device_id: sym(lib, "MTDeviceGetDeviceID"),
             get_family_id: sym(lib, "MTDeviceGetFamilyID"),
+            get_service: sym(lib, "MTDeviceGetService"),
             actuator_create: sym(lib, "MTActuatorCreateFromDeviceID"),
             actuator_open: sym(lib, "MTActuatorOpen"),
             actuator_actuate: sym(lib, "MTActuatorActuate"),
@@ -165,8 +179,8 @@ pub fn skylight() -> &'static Skylight {
             lib = open("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices");
         }
         Skylight {
-            default_connection: sym(lib, "_CGSDefaultConnection").or_else(|| sym(lib, "SLSMainConnectionID")),
-            set_connection_property: sym(lib, "CGSSetConnectionProperty").or_else(|| sym(lib, "SLSSetConnectionProperty")),
+            default_connection: sym_any(lib, &["_CGSDefaultConnection", "SLSMainConnectionID"]),
+            set_connection_property: sym_any(lib, &["CGSSetConnectionProperty", "SLSSetConnectionProperty"]),
         }
     })
 }
@@ -240,6 +254,8 @@ extern "C" {
         user: *mut c_void,
     ) -> CFMachPortRef;
     pub fn CGEventTapEnable(tap: CFMachPortRef, enable: bool);
+    pub fn CGEventTapIsEnabled(tap: CFMachPortRef) -> bool;
+    pub fn IORegistryEntryGetRegistryEntryID(entry: u32, id: *mut u64) -> i32;
 
     pub fn AXIsProcessTrusted() -> bool;
     pub fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> bool;
@@ -303,4 +319,21 @@ extern "C" {
 
 pub const fn fourcc(s: &[u8; 4]) -> u32 {
     ((s[0] as u32) << 24) | ((s[1] as u32) << 16) | ((s[2] as u32) << 8) | (s[3] as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn symbols_resolve_or_are_none() {
+        type F = unsafe extern "C" fn() -> i32;
+        let lib = open("/usr/lib/libSystem.B.dylib");
+        unsafe {
+            assert!(sym::<F>(lib, "getpid").is_some());
+            assert!(sym::<F>(lib, "haffa_no_such_symbol").is_none());
+            assert!(sym_any::<F>(lib, &["haffa_no_such_symbol", "getpid"]).is_some(), "falls back to the second name");
+            assert!(sym::<F>(open("/no/such/framework"), "getpid").is_none());
+        }
+    }
 }
