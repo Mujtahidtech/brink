@@ -6,7 +6,8 @@ Everything else on the trackpad works as before.
 
 Haffa ("edge" in Arabic) is Mujtahid Tech's fork of [Brink](https://github.com/MuhammadaliMS/brink)
 by MuhammadaliMS, under the same GPL-3.0 licence. It is not made or endorsed by Brink's author.
-macOS 13 or later, Apple silicon and Intel. There is no public release yet: build it from source.
+macOS 13 or later, Apple silicon and Intel. In English and Arabic.
+There is no public release yet: build it from source.
 
 **Privacy:** Haffa makes no network requests. No updater, no telemetry, no account. The only
 links it opens by itself are the licence and source pages in Settings → About, in your browser,
@@ -25,6 +26,16 @@ an address.
 | Windows | Two-finger swipes on the top of a window to fill, halve or quarter it, with a live preview. Optional. |
 
 Hold Shift-Option while sliding for quarter steps. Settings live in the menu bar panel.
+
+## Languages
+
+The panel, the HUD and the window preview are in English and Arabic, and follow the Mac's language.
+Settings → General → Language picks one yourself. In Arabic the panel runs right to left; the
+trackpad drawing doesn't, because its left edge is on the left in every language.
+
+Every word is in `ui/i18n`, one file per language. To add one, copy `en.js`, translate it, add the
+language to `src-tauri/src/lang.rs`, the pages and the menu in `index.html`, and `pnpm test` says what
+is missing.
 
 ## App profiles
 
@@ -90,10 +101,14 @@ You need macOS 13+, the Xcode command line tools, [Rust](https://rustup.rs) and 
 ```bash
 pnpm install
 pnpm dev            # run Haffa from source
-pnpm test           # the Rust tests (6 hardware tests are ignored unless run by hand)
+pnpm test           # the translation checks and the Rust tests (6 hardware tests are ignored unless run by hand)
 pnpm build:local    # an unsigned Haffa.app in src-tauri/target/release/bundle/macos
-pnpm icons          # re-render every icon from assets-src/icon/*.svg
+pnpm build:universal # an app and .dmg for Apple silicon and Intel (needs both rustup targets)
+pnpm icons          # re-render the icons and backdrops from assets-src
+pnpm third-party    # rewrite the third-party licence files after changing a dependency
 ```
+
+How a release is put together: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### A stable signing identity (keeps the Accessibility grant)
 
@@ -143,12 +158,15 @@ HTML and JavaScript.
 | `src-tauri/src/watchdog.rs` | When to register the trackpad again: after sleep, a reconnect, or a device that stopped. Pure too. |
 | `src-tauri/src/profiles.rs` | App profiles: from the app in front to the settings in force. Pure too. |
 | `src-tauri/src/lab.rs` | What the gesture lab shows, from engine frames. Pure too. |
+| `src-tauri/src/lang.rs` | Which language to show. |
 | `src-tauri/src/settings.rs` | Every setting and its default. |
 | `src-tauri/src/mac/` | The macOS side: raw touches (MultitouchSupport), keys and haptics, levels, DDC/CI, media, the HUD, window moves. |
 | `src-tauri/helper/nowplaying.m` | A small helper that reads and controls Now Playing (macOS only lets Apple processes read it, so it runs inside `/usr/bin/perl`). |
 | `ui/` | The menu bar panel (`index.html`, `app.js`, and `actions.js`, `profiles.js`, `lab.js` for their pages) and the level HUD (`hud.html`, `hud.js`). |
-| `assets-src/icon/` | The icon sources (SVG). `scripts/make-icons.swift` renders them. |
-| `scripts/` | Icon rendering and the third-party licence list. |
+| `ui/i18n/` | Every word, in each language. |
+| `tests/` | Checks that run on Node alone: translations are complete, and the version is the same everywhere. |
+| `assets-src/` | The icon and backdrop sources (SVG). `scripts/make-icons.swift` renders them. |
+| `scripts/` | Building, the release files, icon rendering and the third-party licence files. |
 
 Some macOS frameworks Haffa uses are private (MultitouchSupport, DisplayServices,
 CoreBrightness, MediaRemote). They're opened at runtime with `dlopen`, so a missing symbol on a
@@ -166,7 +184,8 @@ Security issues: [SECURITY.md](SECURITY.md).
 [GPL-3.0](LICENSE). You can use, study, change and share Haffa; anything you distribute that's
 built on it must be open source under the same license. Haffa comes with no warranty. See
 [NOTICE](NOTICE) for attribution and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for the
-crates compiled into the app.
+crates compiled into the app (full texts in
+[THIRD_PARTY_LICENSE_TEXTS.txt](THIRD_PARTY_LICENSE_TEXTS.txt)).
 
 Based on [Brink](https://github.com/MuhammadaliMS/brink) by MuhammadaliMS, GPL-3.0.
 

@@ -53,7 +53,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Licence texts are up to date
-        run: pnpm licenses --check
+        run: python3 scripts/third-party-licenses.py --check
       - name: Test
         run: pnpm test
       - name: Build for Apple silicon and Intel

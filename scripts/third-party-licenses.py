@@ -1,7 +1,7 @@
 """Lists everything from others that is compiled into Haffa, with the licences, in
 THIRD_PARTY_LICENSES.md, and puts every full licence text in THIRD_PARTY_LICENSE_TEXTS.txt.
 
-    python3 scripts/third-party-licenses.py            # write both (or: pnpm licenses)
+    python3 scripts/third-party-licenses.py            # write both (or: pnpm third-party)
     python3 scripts/third-party-licenses.py --check    # fail if they are out of date
 
 Uses only `cargo metadata` (no extra tools). Follows normal dependencies from the haffa crate
@@ -120,7 +120,7 @@ outputs = {OUT: "\n".join(lines) + "\n", TEXTS: "\n".join(parts)}
 if "--check" in sys.argv[1:]:
     stale = [os.path.basename(f) for f, new in outputs.items() if not os.path.exists(f) or open(f, encoding="utf-8").read() != new]
     if stale:
-        sys.exit(f"out of date: {', '.join(stale)}. Run `pnpm licenses` and commit the result.")
+        sys.exit(f"out of date: {', '.join(stale)}. Run `pnpm third-party` and commit the result.")
     print(f"licence files are up to date ({len(crates)} crates, {len(users)} texts)")
 else:
     for f, new in outputs.items():

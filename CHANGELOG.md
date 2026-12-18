@@ -2,7 +2,22 @@
 
 Haffa's changes. Upstream Brink's history up to 1.0.11 is in the git log.
 
-## Unreleased
+## Unreleased (0.1.0)
+
+Haffa's own version numbers start here, at 0.1.0. Builds so far carried upstream's 1.0.11.
+
+### Slice 5: Arabic and English, and getting ready to release
+
+- The panel, the level HUD and the window preview are in English and Arabic. They follow the Mac's
+  language, or the one picked in Settings → General → Language. Arabic runs right to left; the
+  trackpad drawing keeps its real sides.
+- New backdrop artwork of Haffa's own, in its gold and teal, instead of upstream's ribbons. The
+  setting is now called "Haffa"; a saved choice carries over.
+- Release builds no longer contain the folder names of the Mac that built them.
+- The app carries the full licence text of everything compiled into it.
+- A workflow builds the files for a release when a version is tagged: the app for Apple silicon and
+  Intel, its complete source, licences and checksums. It publishes nothing. See docs/RELEASING.md.
+- The settings file stays version 3. The language is a new entry in it.
 
 ### Slice 4: app profiles and the gesture lab
 

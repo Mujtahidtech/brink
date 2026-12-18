@@ -18,5 +18,4 @@ Third-party components:
   (bundled in the app as LICENSE-liquid-glass).
 - Rust crates compiled into the app: listed with their licences in THIRD_PARTY_LICENSES.md
   (bundled in the app). All are permissive or MPL-2.0, compatible with GPL-3.0.
-  Bundling each crate's full licence text (e.g. with cargo-about) is deferred to the release
-  pipeline slice: it needs a new build tool, which our rules require to be audited first.
+  Every full licence text is in THIRD_PARTY_LICENSE_TEXTS.txt (bundled in the app).

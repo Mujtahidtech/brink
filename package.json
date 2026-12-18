@@ -12,7 +12,7 @@
     "build:signed": "scripts/build.sh --bundles app",
     "build:universal": "scripts/build.sh --target universal-apple-darwin --bundles app,dmg",
     "icons": "swift scripts/make-icons.swift",
-    "licenses": "python3 scripts/third-party-licenses.py",
+    "third-party": "python3 scripts/third-party-licenses.py",
     "test": "node --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml"
   },
   "devDependencies": {
