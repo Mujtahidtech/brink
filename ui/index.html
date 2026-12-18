@@ -38,6 +38,8 @@
         </div>
       </div>
 
+      <div class="card guide notice" id="newer-settings" role="status" hidden><b>Changes won't be kept</b><span>Your settings were saved by a newer Haffa. To protect them, what you change here lasts only until Haffa quits.</span></div>
+
       <!-- The trackpad, mirrored: one plate, and each of its four edges is a control. -->
       <div class="mirror" id="mirror" data-g>
         <div class="cap" id="cap-left"><div class="fill"></div><i class="finger"></i><span class="pct"></span><span class="glyph"></span></div>
@@ -130,6 +132,20 @@
         <label class="item"><div class="txt"><b>Only with Fn or ⌥</b><span>Slides need a held modifier</span></div><input type="checkbox" class="switch" data-key="requireModifier" /></label>
       </div>
 
+      <h6>Custom actions</h6>
+      <div class="card list">
+        <div id="action-list"></div>
+        <div class="item" id="no-actions"><div class="txt"><span>Make your own actions for the corners: run a Shortcut, open an app or address, or press a key combo</span></div></div>
+        <div class="item links"><button data-action="action-new">New action</button><button data-action="actions-import">Import</button><button data-action="actions-export" id="export-btn">Export</button></div>
+      </div>
+      <div class="card list">
+        <label class="item"><div class="txt"><b>Allow shell commands</b><span>Lets your actions run commands on this Mac. Off is safer</span></div><input type="checkbox" class="switch" id="allow-shell" /></label>
+        <div class="item warnbox" id="shell-confirm" role="alert" hidden>
+          <div class="txt"><b>Turn on shell commands?</b><span>A command can do anything you can: read, change or delete your files, or send them somewhere. A double-tap runs it with no further question. Only add commands you understand.</span>
+            <div class="links"><button data-action="shell-cancel">Keep off</button><button data-action="shell-on" class="danger">Turn on</button></div></div>
+        </div>
+      </div>
+
       <h6>While sliding</h6>
       <div class="card list">
         <label class="item"><div class="txt"><b>Hold the pointer</b><span>It stays put and hidden</span></div><input type="checkbox" class="switch" data-key="freezeCursor" /></label>
@@ -190,6 +206,51 @@
       </div>
     </section>
 
+    <!-- ================= CUSTOM ACTION EDITOR ================= -->
+    <section class="view" id="view-editor" hidden>
+      <header class="top">
+        <button class="round back" data-g data-action="action-cancel" title="Back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="title" id="editor-title">New action</div>
+      </header>
+      <div class="card list form">
+        <div class="field"><label for="f-name">Name</label><input id="f-name" type="text" maxlength="60" autocomplete="off" spellcheck="false" />
+          <p class="error" data-error="name" role="alert" hidden></p></div>
+        <div class="field"><label for="f-type">What it does</label><div class="select wide"><select id="f-type"></select></div></div>
+        <div class="field" data-for="shortcut"><label for="f-shortcut">Shortcut's name</label><input id="f-shortcut" type="text" list="shortcut-names" autocomplete="off" spellcheck="false" />
+          <datalist id="shortcut-names"></datalist>
+          <p class="error" data-error="shortcut" role="alert" hidden></p>
+          <p class="warning" id="shortcut-warning" hidden>No Shortcut has this name right now. You can still save it.</p></div>
+        <div class="field" data-for="app"><label for="f-app">App's name or full path</label><input id="f-app" type="text" placeholder="Safari" autocomplete="off" spellcheck="false" />
+          <p class="error" data-error="app" role="alert" hidden></p></div>
+        <div class="field" data-for="url"><label for="f-url">Address</label><input id="f-url" type="text" placeholder="https://example.com" autocomplete="off" spellcheck="false" />
+          <p class="error" data-error="url" role="alert" hidden></p></div>
+        <div class="field" data-for="keys"><label for="record-btn">Keys</label>
+          <div class="combo"><button data-mod="control" aria-label="Control">⌃</button><button data-mod="option" aria-label="Option">⌥</button><button data-mod="shift" aria-label="Shift">⇧</button><button data-mod="command" aria-label="Command">⌘</button><button id="record-btn" data-action="action-record">Record keys</button></div>
+          <p class="error" data-error="key" role="alert" hidden></p>
+          <p class="hint">macOS keeps some combos, like ⌘Tab, to itself. For those, record the key alone and click its modifiers.</p></div>
+        <div class="field" data-for="shell"><label for="f-command">Command (zsh)</label><textarea id="f-command" rows="4" autocomplete="off" spellcheck="false"></textarea>
+          <p class="error" data-error="command" role="alert" hidden></p>
+          <p class="warning">This runs with your full access, on every double-tap. Haffa stops it after 60 seconds.</p></div>
+      </div>
+      <div class="links buttons"><button data-action="action-delete" id="delete-btn" class="danger">Delete</button><button data-action="action-save" class="primary">Save</button></div>
+    </section>
+
+    <!-- ================= EXPORT / IMPORT ================= -->
+    <section class="view" id="view-share" hidden>
+      <header class="top">
+        <button class="round back" data-g data-action="share-back" title="Back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="title" id="share-title">Export actions</div>
+      </header>
+      <div class="scroll">
+      <div class="card list form">
+        <div class="field"><p class="hint" id="share-hint"></p><textarea id="share-text" rows="9" aria-labelledby="share-title" autocomplete="off" spellcheck="false"></textarea>
+          <p class="error" id="share-error" role="alert" hidden></p>
+          <div id="share-result"></div></div>
+      </div>
+      <div class="links buttons"><button data-action="share-copy" id="copy-btn" class="primary">Copy</button><button data-action="share-import" id="import-btn" class="primary">Import</button></div>
+      </div>
+    </section>
+
     <div class="menu" id="menu" hidden>
       <button data-action="enabled" id="menu-enabled">Pause Haffa</button>
       <hr />
@@ -198,6 +259,7 @@
     <div class="toast" id="toast" hidden></div>
     <i class="rim" aria-hidden="true"></i>
   </liquid-glass>
+  <script src="actions.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

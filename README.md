@@ -9,8 +9,9 @@ by MuhammadaliMS, under the same GPL-3.0 licence. It is not made or endorsed by 
 macOS 13 or later, Apple silicon and Intel. There is no public release yet: build it from source.
 
 **Privacy:** Haffa makes no network requests. No updater, no telemetry, no account. The only
-links it opens are the licence and source pages in Settings → About, in your browser, when you
-click them.
+links it opens by itself are the licence and source pages in Settings → About, in your browser,
+when you click them. Custom actions you make do what you tell them to, which can include opening
+an address.
 
 ## What it does
 
@@ -20,10 +21,40 @@ click them.
 | Left edge | Brightness of the screen under the pointer, including external monitors over DDC/CI, and darker than the monitor's own zero. Works alongside BetterDisplay and MonitorControl. |
 | Top edge | Keyboard backlight. |
 | Bottom edge | Drag to scrub what's playing (YouTube, Spotify, Music...) with a seek bar. Tap the left, middle or right third for previous, play/pause, next. |
-| Corners | Double-tap a corner for one of eleven actions: mute, mic mute, Mission Control, lock screen, screenshot... |
+| Corners | Double-tap a corner for one of eleven built-in actions (mute, mic mute, Mission Control, lock screen, screenshot...) or one of your own. |
 | Windows | Two-finger swipes on the top of a window to fill, halve or quarter it, with a live preview. Optional. |
 
 Hold Shift-Option while sliding for quarter steps. Settings live in the menu bar panel.
+
+## Custom actions
+
+Settings → Custom actions → New action, or "New action…" in a corner's menu. An action can:
+
+| Type | What it runs |
+|---|---|
+| Shortcut | A macOS Shortcut, by name. An unknown name is allowed, with a warning. |
+| Open app | An app by name, or by full path ending in `.app`. |
+| Open address | `https://`, `mailto:` or an app's own scheme. `file:`, `javascript:` and `data:` are refused. |
+| Key combo | One key with any of ⌃⌥⇧⌘, recorded in the panel. It presses the same physical key on any keyboard layout. |
+| Shell command | A command for `zsh`. Only while "Allow shell commands" is on. |
+
+**Shell commands are off by default.** A command can do anything you can, so turning them on shows
+a warning and takes a second click. Turning them off again keeps the actions in the list, but they
+do nothing.
+
+**Nothing piles up.** An action runs once at a time: a double-tap while it is still going is
+ignored. Haffa stops a command after 60 seconds (a Shortcut after 10 minutes), together with
+everything it started. Background jobs (`&`) end with their command, and quitting Haffa stops
+whatever is still running.
+
+**Export and Import** move actions between Macs as JSON text that you copy and paste. An import
+never adds a shell command, or an address other than `http`, `https` and `mailto` (an app's own
+scheme can make that app do something). It shows you each one it left out, and you add the ones
+you trust.
+
+A corner whose action was deleted, is invalid or is switched off does nothing, and the log says
+why. The log has an action's number, never its name, address or command. Export includes your
+shell commands, so check it for anything private before you share it.
 
 ## Building from source
 
@@ -70,6 +101,9 @@ no settings yet and upstream Brink's `in.zerowing.brink/settings.json` is there,
 those preferences once. Brink's file is never changed or deleted. The setup guide shows again,
 because Haffa is a separate app to macOS and needs its own Accessibility grant. Accessibility
 grants and Open at Login do not carry over from Brink.
+
+If the settings file was written by a newer Haffa, this one uses what it understands and never
+writes to the file. The panel says so, and changes last until Haffa quits.
 
 ## How it's put together
 

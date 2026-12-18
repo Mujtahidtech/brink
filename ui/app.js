@@ -9,7 +9,7 @@ const HAPTICS = ["off", "light", "medium", "strong"];
 
 const mockState = {
   settings: {
-    enabled: true, haptic: "medium", quickMute: true, corners: { topLeft: "off", topRight: "mute", bottomLeft: "off", bottomRight: "off" }, mediaStrip: true, topStrip: true, reverseSwipe: false, tapToPlay: false, bottomSeek: true,
+    enabled: true, haptic: "medium", quickMute: true, corners: { topLeft: "off", topRight: "mute", bottomLeft: "off", bottomRight: "off" }, customActions: [], allowShell: false, mediaStrip: true, topStrip: true, reverseSwipe: false, tapToPlay: false, bottomSeek: true,
     sensitivity: 2, edgeWidth: 0.12, swapSides: false, activeArea: "anywhere", requireModifier: false,
     freezeCursor: true, fineControl: true, preciseSliding: false, appearance: "dark", backdrop: "ribbons", openAtLogin: true,
     magicMouse: false, windowGestures: true, dockGestures: true, dragDividers: true, windowKeys: false, levelHud: true, monitorBrightness: true, onboarded: true,
@@ -34,7 +34,7 @@ const api = {
       Object.assign(mockState.settings, args.patch);
       return Promise.resolve(structuredClone(mockState.settings));
     }
-    return Promise.resolve(null);
+    return Promise.resolve().then(() => structuredClone(mockActions(cmd, args, mockState.settings)));
   },
   listen(ev, fn) {
     if (!mock) return T.event.listen(ev, (e) => fn(e.payload));
@@ -108,7 +108,7 @@ function renderMirror() {
   for (const dot of $$(".corner[data-corner]")) {
     const a = s.quickMute ? (s.corners || {})[dot.dataset.corner] || "off" : "off";
     dot.hidden = a === "off";
-    dot.title = `Double-tap: ${CORNER_ACTIONS[a] || ""}`;
+    dot.title = `Double-tap: ${actionName(s, a)}`;
   }
   $("#strip-top").classList.toggle("has-l", !$('.corner[data-corner="topLeft"]').hidden);
   for (const [id, on, ctl] of [["#strip-top", s.topStrip, "keyboard"], ["#strip-media", s.mediaStrip, "media"]]) {
@@ -153,12 +153,13 @@ function renderControls() {
   });
   $("#haptic-label").textContent = s.haptic[0].toUpperCase() + s.haptic.slice(1);
   $("#corners-label").textContent = editingCorners ? "Pick an action" : cornersLabel(s);
+  renderActions(s);
   $$("select[data-corner]").forEach((el) => {
     const a = cornerAt(s, el.dataset.corner);
     el.value = a;
     const chip = el.closest(".cchip");
     chip.classList.toggle("set", a !== "off");
-    chip.querySelector("b").textContent = a === "off" ? "Nothing" : CORNER_ACTIONS[a];
+    chip.querySelector("b").textContent = actionName(s, a);
   });
   $('.tile[data-tile="quickMute"]').classList.toggle("on", anyCorner(s));
   $('.tile[data-tile="quickMute"]').classList.toggle("open", editingCorners);
@@ -184,6 +185,7 @@ function renderStatus() {
   chip.className = `chip ${!state.trusted ? "warn" : !state.settings.enabled ? "off" : ""}`;
   chip.querySelector("span").textContent = !state.trusted ? "Needs access" : state.settings.enabled ? "Ready" : "Paused";
   $("#guide").hidden = state.trusted && state.settings.onboarded;
+  $("#newer-settings").hidden = !state.newerSettings;
   $("#step-access").classList.toggle("done", state.trusted);
   $("#step-slide").classList.toggle("waiting", !state.trusted);
   $("#version").textContent = `Version ${state.version}`;
@@ -478,16 +480,20 @@ $$(".cc-slider").forEach((el) => {
 $$("input.switch[data-key]").forEach((el) => el.addEventListener("change", () => patch({ [el.dataset.key]: el.checked })));
 $$("select[data-key]").forEach((el) => el.addEventListener("change", () => patch({ [el.dataset.key]: el.value })));
 $$("select[data-corner]").forEach((el) => {
-  el.innerHTML = Object.entries(CORNER_ACTIONS).map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
   el.addEventListener("change", () => {
-    const s = state.settings;
-    const corners = {};
-    for (const k of Object.keys(CORNER_NAMES)) corners[k] = cornerAt(s, k);
-    corners[el.dataset.corner] = el.value;
-    // Corners are on while any corner has an action; setting them all to Nothing turns them off.
-    patch({ corners, quickMute: Object.values(corners).some((a) => a !== "off") });
+    if (el.value !== NEW_ACTION) return setCorner(el.dataset.corner, el.value);
+    render(); // the corner keeps its action until the new one is saved
+    openEditor(null, el.dataset.corner);
   });
 });
+function setCorner(corner, action) {
+  const s = state.settings;
+  const corners = {};
+  for (const k of Object.keys(CORNER_NAMES)) corners[k] = cornerAt(s, k);
+  corners[corner] = action;
+  // Corners are on while any corner has an action; setting them all to Nothing turns them off.
+  return patch({ corners, quickMute: Object.values(corners).some((a) => a !== "off") });
+}
 $$(".seg[data-key]").forEach((el) =>
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button");
@@ -506,8 +512,7 @@ $$(".tile[data-tile]").forEach((t) =>
 );
 
 function showView(name) {
-  $("#view-main").hidden = name !== "main";
-  $("#view-settings").hidden = name !== "settings";
+  for (const v of $$(".view")) v.hidden = v.id !== `view-${name}`;
   syncGlass();
   fit();
   requestAnimationFrame(paintBackdrop); // the legible areas moved
@@ -529,6 +534,7 @@ document.addEventListener("click", async (e) => {
     case "source": return api.invoke("open_url", { url: "https://github.com/Mujtahidtech/brink" });
     case "license": return api.invoke("open_url", { url: "https://github.com/Mujtahidtech/brink/blob/main/LICENSE" });
     case "enabled": return patch({ enabled: !state.settings.enabled });
+    default: return onActionButton(a.dataset.action);
   }
 });
 
@@ -559,7 +565,7 @@ document.addEventListener("keydown", (e) => {
 function cornersLabel(s) {
   const set = Object.entries(s.corners || {}).filter(([, a]) => a !== "off");
   if (!s.quickMute || !set.length) return "Double-tap";
-  if (set.length === 1) return `${CORNER_NAMES[set[0][0]]}: ${CORNER_ACTIONS[set[0][1]]}`;
+  if (set.length === 1) return `${CORNER_NAMES[set[0][0]]}: ${actionName(s, set[0][1])}`;
   return `${set.length} corners set`;
 }
 
@@ -636,4 +642,5 @@ async function boot() {
   }, 400);
 }
 
+initActions();
 boot();

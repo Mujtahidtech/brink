@@ -1,3 +1,4 @@
+mod custom;
 mod engine;
 #[cfg(target_os = "macos")]
 mod mac;
@@ -5,6 +6,7 @@ mod settings;
 mod watchdog;
 mod windows;
 
+use custom::{Draft, Imported, Problem};
 use engine::{Control, Engine};
 use parking_lot::{Mutex, RwLock};
 use serde::Serialize;
@@ -128,12 +130,16 @@ struct AppState {
     levels: Levels,
     trusted: bool,
     version: String,
+    /// The settings file belongs to a newer Haffa, so changes aren't saved.
+    newer_settings: bool,
 }
 
 #[tauri::command]
 fn get_state(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>) -> AppState {
+    let settings = shared.settings.read().clone();
     AppState {
-        settings: shared.settings.read().clone(),
+        newer_settings: settings.is_newer(),
+        settings,
         levels: levels(),
         trusted: trusted(),
         version: app.package_info().version.to_string(),
@@ -174,13 +180,7 @@ fn get_levels() -> Levels {
 #[tauri::command]
 fn set_settings(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>, patch: serde_json::Value) -> Result<Settings, String> {
     let before = shared.settings.read().clone();
-    let mut merged = serde_json::to_value(&before).map_err(|e| e.to_string())?;
-    if let (Some(dst), Some(src)) = (merged.as_object_mut(), patch.as_object()) {
-        for (k, v) in src {
-            dst.insert(k.clone(), v.clone());
-        }
-    }
-    let next: Settings = serde_json::from_value::<Settings>(merged).map_err(|e| e.to_string())?.clamped();
+    let next = before.patched(&patch)?;
     next.save();
     *shared.settings.write() = next.clone();
 
@@ -203,6 +203,60 @@ fn set_settings(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>, patch: se
         }
     }
     Ok(next)
+}
+
+/// Changes the settings in place and saves them.
+fn update<R>(shared: &Shared, f: impl FnOnce(&mut Settings) -> R) -> R {
+    let mut s = shared.settings.write();
+    let r = f(&mut s);
+    s.save();
+    r
+}
+
+#[derive(Serialize)]
+struct Saved {
+    id: u32,
+    settings: Settings,
+}
+
+/// Adds a custom action, or replaces the one with `id`. The error lists what to fix.
+#[tauri::command]
+fn save_action(shared: tauri::State<'_, Arc<Shared>>, id: Option<u32>, action: Draft) -> Result<Saved, Vec<Problem>> {
+    update(&shared, |s| s.put_action(id, action).map(|id| Saved { id, settings: s.clone() }))
+}
+
+#[tauri::command]
+fn delete_action(shared: tauri::State<'_, Arc<Shared>>, id: u32) -> Settings {
+    update(&shared, |s| {
+        s.remove_action(id);
+        s.clone()
+    })
+}
+
+#[tauri::command]
+fn export_actions(shared: tauri::State<'_, Arc<Shared>>) -> String {
+    shared.settings.read().export_actions()
+}
+
+#[derive(Serialize)]
+struct ImportDone {
+    #[serde(flatten)]
+    result: Imported,
+    settings: Settings,
+}
+
+/// Adds exported actions, except shell commands: those come back for the user to confirm.
+#[tauri::command]
+fn import_actions(shared: tauri::State<'_, Arc<Shared>>, json: String) -> Result<ImportDone, String> {
+    update(&shared, |s| s.import_actions(&json).map(|result| ImportDone { result, settings: s.clone() }))
+}
+
+/// Names of the user's Shortcuts, so the panel can suggest them and warn about an unknown one.
+/// None when macOS can't say.
+#[tauri::command]
+async fn list_shortcuts() -> Option<Vec<String>> {
+    let out = std::process::Command::new("/usr/bin/shortcuts").arg("list").output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).lines().map(String::from).collect())
 }
 
 fn apply_appearance(app: &AppHandle, a: Appearance) {
@@ -324,6 +378,11 @@ pub fn run() {
             wallpaper,
             placement,
             set_settings,
+            save_action,
+            delete_action,
+            export_actions,
+            import_actions,
+            list_shortcuts,
             request_access,
             open_url,
             set_panel_height,
@@ -419,8 +478,11 @@ pub fn run() {
         .expect("error while building Haffa")
         .run(|_app, event| {
             // Menu bar app: closing the panel never quits.
-            if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {
-                api.prevent_exit();
+            match event {
+                tauri::RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+                #[cfg(target_os = "macos")]
+                tauri::RunEvent::Exit => mac::actions::RUNNER.stop_all(),
+                _ => {}
             }
         });
 }
