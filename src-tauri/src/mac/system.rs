@@ -91,6 +91,28 @@ pub fn modifiers() -> crate::engine::Mods {
     }
 }
 
+/// The user's languages as macOS lists them, most wanted first ("ar-EG", "en-GB").
+pub fn preferred_languages() -> Vec<String> {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    use std::ffi::{c_char, CStr};
+
+    objc2::rc::autoreleasepool(|_| unsafe {
+        let list: *mut AnyObject = msg_send![class!(NSLocale), preferredLanguages];
+        if list.is_null() {
+            return Vec::new();
+        }
+        let n: usize = msg_send![list, count];
+        (0..n)
+            .filter_map(|i| {
+                let tag: *mut AnyObject = msg_send![list, objectAtIndex: i];
+                let s: *const c_char = msg_send![tag, UTF8String];
+                (!s.is_null()).then(|| CStr::from_ptr(s).to_string_lossy().into_owned())
+            })
+            .collect()
+    })
+}
+
 /// The current desktop picture as a JPEG the webview can always decode (HEIC and dynamic
 /// `.madesktop` wallpapers are converted once with `sips` and cached).
 pub fn wallpaper_jpeg() -> Option<Vec<u8>> {

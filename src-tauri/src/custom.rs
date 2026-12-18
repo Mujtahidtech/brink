@@ -68,11 +68,12 @@ pub struct CustomAction {
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct Problem {
     pub field: &'static str,
-    pub message: String,
+    /// What is wrong, by name. The panel has the words (`problem.<code>` in ui/i18n).
+    pub code: &'static str,
 }
 
-pub(crate) fn problem(field: &'static str, message: &str) -> Problem {
-    Problem { field, message: message.into() }
+pub(crate) fn problem(field: &'static str, code: &'static str) -> Problem {
+    Problem { field, code }
 }
 
 impl Draft {
@@ -108,20 +109,20 @@ impl Draft {
     pub fn problems(&self) -> Vec<Problem> {
         let mut out = Vec::new();
         if self.name.trim().is_empty() {
-            out.push(problem("name", "Give it a name"));
+            out.push(problem("name", "nameEmpty"));
         } else if self.name.chars().count() > MAX_NAME {
-            out.push(problem("name", "That name is too long"));
+            out.push(problem("name", "nameTooLong"));
         } else if self.name.chars().any(char::is_control) {
-            out.push(problem("name", "The name can't contain line breaks"));
+            out.push(problem("name", "nameLineBreak"));
         }
         let (field, wrong) = match &self.kind {
-            Kind::Shortcut { shortcut } => ("shortcut", line_problem(shortcut, "Enter the Shortcut's name")),
+            Kind::Shortcut { shortcut } => ("shortcut", line_problem(shortcut, "shortcutEmpty")),
             Kind::App { app } => ("app", app_problem(app)),
             Kind::Url { url } => ("url", url_problem(url)),
-            Kind::Keys { key, .. } if key.is_empty() => ("key", Some("Record a key first")),
-            Kind::Keys { key, .. } => ("key", key_code(key).is_none().then_some("Haffa can't press that key")),
-            Kind::Shell { command } if command.trim().is_empty() => ("command", Some("Enter a command")),
-            Kind::Shell { command } => ("command", command.contains('\0').then_some("That command isn't valid text")),
+            Kind::Keys { key, .. } if key.is_empty() => ("key", Some("keyEmpty")),
+            Kind::Keys { key, .. } => ("key", key_code(key).is_none().then_some("keyUnknown")),
+            Kind::Shell { command } if command.trim().is_empty() => ("command", Some("commandEmpty")),
+            Kind::Shell { command } => ("command", command.contains('\0').then_some("commandInvalid")),
         };
         out.extend(wrong.map(|m| problem(field, m)));
         out
@@ -132,22 +133,22 @@ fn line_problem(text: &str, empty: &'static str) -> Option<&'static str> {
     if text.trim().is_empty() {
         Some(empty)
     } else if text.chars().any(char::is_control) {
-        Some("This can't contain line breaks")
+        Some("lineBreak")
     } else {
         None
     }
 }
 
 fn app_problem(app: &str) -> Option<&'static str> {
-    line_problem(app, "Enter an app's name").or_else(|| {
+    line_problem(app, "appEmpty").or_else(|| {
         // A path must lead to an app: `open -a` would also start scripts and bare programs.
         let is_app = app.starts_with('/') && app.trim_end_matches('/').to_ascii_lowercase().ends_with(".app");
-        (app.contains('/') && !is_app).then_some("Use the app's name, or its full path ending in .app")
+        (app.contains('/') && !is_app).then_some("appPath")
     })
 }
 
 fn url_problem(url: &str) -> Option<&'static str> {
-    const BAD: Option<&str> = Some("Enter a full address, like https://example.com");
+    const BAD: Option<&str> = Some("urlInvalid");
     if url.is_empty() || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return BAD;
     }
@@ -160,7 +161,7 @@ fn url_problem(url: &str) -> Option<&'static str> {
     }
     match scheme.as_str() {
         // Opening a file can run it, which would go around the shell command switch.
-        "file" | "javascript" | "data" => Some("Haffa doesn't open that kind of address"),
+        "file" | "javascript" | "data" => Some("urlKind"),
         "http" | "https" => {
             let host = rest.strip_prefix("//").map(|r| r.split(['/', '?', '#']).next().unwrap_or(""));
             match host {
@@ -180,17 +181,17 @@ impl Settings {
         let draft = draft.trimmed();
         let mut problems = draft.problems();
         if matches!(draft.kind, Kind::Shell { .. }) && !self.allow_shell {
-            problems.push(problem("command", "Turn on shell commands first"));
+            problems.push(problem("command", "shellOff"));
         }
         if id.is_none() && self.custom_actions.len() >= MAX_ACTIONS {
-            problems.push(problem("name", "There are too many actions. Delete one first"));
+            problems.push(problem("name", "actionsFull"));
         }
         if !problems.is_empty() {
             return Err(problems);
         }
         if let Some(id) = id {
             let Some(a) = self.custom_actions.iter_mut().find(|a| a.id == id) else {
-                return Err(vec![problem("name", "This action was deleted")]);
+                return Err(vec![problem("name", "actionDeleted")]);
             };
             a.draft = draft;
             return Ok(id);
@@ -237,7 +238,7 @@ impl Settings {
     /// addresses with an app's own scheme are never added here: they come back in
     /// `Imported::held`, and each one has to be read and added by the user (through
     /// `put_action`).
-    pub fn import_actions(&mut self, json: &str) -> Result<Imported, String> {
+    pub fn import_actions(&mut self, json: &str) -> Result<Imported, &'static str> {
         #[derive(Deserialize)]
         struct File {
             #[serde(rename = "haffaActions")]
@@ -247,29 +248,29 @@ impl Settings {
             profiles: Vec<serde_json::Value>,
         }
         if json.len() > MAX_IMPORT_BYTES {
-            return Err("That is too long to be a Haffa export".into());
+            return Err("importTooLong");
         }
-        let file: File = serde_json::from_str(json).map_err(|_| "That isn't a Haffa actions export")?;
+        let file: File = serde_json::from_str(json).map_err(|_| "importInvalid")?;
         if file.version > EXPORT_VERSION {
-            return Err("That export comes from a newer Haffa".into());
+            return Err("importNewer");
         }
         let mut out = Imported::default();
         // The file's action ids, and what they are here (see `import_profiles`).
         let mut links: HashMap<u32, Option<u32>> = HashMap::new();
         for (i, v) in file.actions.into_iter().enumerate() {
-            let label =
-                v.get("name").and_then(|n| n.as_str()).map_or_else(|| format!("Action {}", i + 1), |n| n.chars().take(MAX_NAME).collect());
+            let name: Option<String> = v.get("name").and_then(|n| n.as_str()).map(|n| n.chars().take(MAX_NAME).collect());
+            let skip = |code| Skipped { kind: "action", number: i + 1, name: name.clone(), code };
             let file_id = v.get("id").and_then(|n| n.as_u64()).and_then(|n| u32::try_from(n).ok());
             let mut here = None;
             let Ok(draft) = serde_json::from_value::<Draft>(v).map(Draft::trimmed) else {
-                out.skipped.push(format!("{label}: Haffa doesn't know this kind of action"));
+                out.skipped.push(skip("actionUnknown"));
                 continue;
             };
             if let Some(a) = self.custom_actions.iter().find(|a| a.draft == draft) {
                 here = (!draft.needs_confirming()).then_some(a.id);
-                out.skipped.push(format!("{label}: already in your list"));
+                out.skipped.push(skip("actionDuplicate"));
             } else if let Some(p) = draft.problems().first() {
-                out.skipped.push(format!("{label}: {}", p.message));
+                out.skipped.push(skip(p.code));
             } else if draft.needs_confirming() {
                 out.held.push(draft);
             } else {
@@ -278,7 +279,7 @@ impl Settings {
                         out.added += 1;
                         here = Some(id);
                     }
-                    Err(p) => out.skipped.push(format!("{label}: {}", p[0].message)),
+                    Err(p) => out.skipped.push(skip(p[0].code)),
                 }
             }
             if let Some(id) = file_id {
@@ -290,17 +291,37 @@ impl Settings {
     }
 }
 
+/// An entry of an import that was left out.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct Skipped {
+    /// "action" or "profile".
+    pub kind: &'static str,
+    /// Its place in the file, from 1, for an entry without a name.
+    pub number: usize,
+    pub name: Option<String>,
+    /// Why, by name, like `Problem::code`.
+    pub code: &'static str,
+}
+
+/// A corner of an imported profile that does nothing, because its action wasn't added.
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct Unlinked {
+    /// The profile's name.
+    pub name: String,
+    pub corner: &'static str,
+}
+
 #[derive(Clone, Debug, Default, Serialize, PartialEq, Eq)]
 pub struct Imported {
     pub added: usize,
     /// Left out for the user to confirm one by one (see `Draft::needs_confirming`).
     pub held: Vec<Draft>,
-    /// Why other entries were left out, one line each.
-    pub skipped: Vec<String>,
+    /// Other entries that were left out.
+    pub skipped: Vec<Skipped>,
     /// App profiles added.
     pub profiles: usize,
     /// What the user should know about the added profiles, one line each.
-    pub notes: Vec<String>,
+    pub notes: Vec<Unlinked>,
 }
 
 // ---------- from a corner to what runs ----------
@@ -340,7 +361,7 @@ pub fn resolve(action: CornerAction, s: &Settings) -> Resolved {
     };
     // Settings can be edited by hand: check again what the panel checked when saving.
     if let Some(p) = a.draft.problems().first() {
-        return Resolved::Nothing(format!("custom action {id} isn't valid ({}: {})", p.field, p.message));
+        return Resolved::Nothing(format!("custom action {id} isn't valid ({}: {})", p.field, p.code));
     }
     let plan = match &a.draft.kind {
         // `--`: a name starting with a dash is still a name.

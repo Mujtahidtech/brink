@@ -409,31 +409,32 @@ fn context(shared: &Shared, w: Win) -> Option<Ctx> {
     Some(Ctx { w, current, fullscreen, screens, placed })
 }
 
-/// Decides where the window goes, and what to call it in the preview.
+/// Decides where the window goes, and the name of that spot (`spot.<name>` in ui/i18n has the
+/// words for the preview).
 fn plan(c: &Ctx, action: Action) -> Option<(Dest, &'static str)> {
     if c.fullscreen {
         // A full-screen window can't move; swiping down leaves full screen.
-        return (action == Action::Swipe(Dir::Down)).then_some((Dest::LeaveFullscreen, "Leave full screen"));
+        return (action == Action::Swipe(Dir::Down)).then_some((Dest::LeaveFullscreen, "leaveFullScreen"));
     }
     let (full, area) = screen_of(&c.screens, c.current)?;
-    let back = c.placed.map(|(from, _)| (Dest::Restore(from), "Back"));
+    let back = c.placed.map(|(from, _)| (Dest::Restore(from), "back"));
     let half = |left: bool| area.part(if left { [0.0, 0.0, 0.5, 1.0] } else { [0.5, 0.0, 0.5, 1.0] });
     let quarter = |x: f64, y: f64| area.part([x, y, 0.5, 0.5]);
     let (to, label) = match action {
-        Action::Swipe(Dir::Down) => return Some(back.unwrap_or((Dest::Minimize, "Minimize"))),
-        Action::Swipe(Dir::Up) => (area, "Fill screen"),
+        Action::Swipe(Dir::Down) => return Some(back.unwrap_or((Dest::Minimize, "minimize"))),
+        Action::Swipe(Dir::Up) => (area, "fillScreen"),
         Action::Swipe(d @ (Dir::Left | Dir::Right)) => {
             let left = d == Dir::Left;
             // Already on that half: on to the display next to it, if there is one.
             match beside(&c.screens, full, left).filter(|_| c.current.near(&half(left))) {
-                Some(next) => (next.part(if left { [0.5, 0.0, 0.5, 1.0] } else { [0.0, 0.0, 0.5, 1.0] }), "Next display"),
-                None => (half(left), if left { "Left half" } else { "Right half" }),
+                Some(next) => (next.part(if left { [0.5, 0.0, 0.5, 1.0] } else { [0.0, 0.0, 0.5, 1.0] }), "nextDisplay"),
+                None => (half(left), if left { "leftHalf" } else { "rightHalf" }),
             }
         }
-        Action::Swipe(Dir::UpLeft) => (quarter(0.0, 0.0), "Top left"),
-        Action::Swipe(Dir::UpRight) => (quarter(0.5, 0.0), "Top right"),
-        Action::Swipe(Dir::DownLeft) => (quarter(0.0, 0.5), "Bottom left"),
-        Action::Swipe(Dir::DownRight) => (quarter(0.5, 0.5), "Bottom right"),
+        Action::Swipe(Dir::UpLeft) => (quarter(0.0, 0.0), "topLeft"),
+        Action::Swipe(Dir::UpRight) => (quarter(0.5, 0.0), "topRight"),
+        Action::Swipe(Dir::DownLeft) => (quarter(0.0, 0.5), "bottomLeft"),
+        Action::Swipe(Dir::DownRight) => (quarter(0.5, 0.5), "bottomRight"),
         Action::Frac(f) => (area.part(f), ""),
         Action::Center => {
             let (w, h) = (c.current.w.min(area.w), c.current.h.min(area.h));

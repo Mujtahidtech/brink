@@ -1,15 +1,15 @@
-// Renders Haffa's icons from the SVG sources in assets-src/icon. Reproducible, no third-party
-// tools: AppKit reads the SVGs (macOS 13+), iconutil builds the .icns.
+// Renders Haffa's icons and the panel's backdrops from the SVG sources in assets-src. Reproducible,
+// no third-party tools: AppKit reads the SVGs (macOS 13+), iconutil builds the .icns.
 //
 //     pnpm icons        # or: swift scripts/make-icons.swift
 //
 // Writes src-tauri/icons/{source,icon,128x128@2x,128x128,32x32,tray,dmg-background}.png,
-// src-tauri/icons/icon.icns and ui/icon.png. Commit the results.
+// src-tauri/icons/icon.icns, ui/icon.png and ui/backdrops/haffa-{dark,light}.jpg. Commit the results.
 import AppKit
 import Foundation
 
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-let src = root.appendingPathComponent("assets-src/icon")
+let src = root.appendingPathComponent("assets-src")
 let icons = root.appendingPathComponent("src-tauri/icons")
 
 func load(_ name: String) -> NSImage {
@@ -19,7 +19,7 @@ func load(_ name: String) -> NSImage {
     return img
 }
 
-/// Draws `img` into a w x h sRGB bitmap with alpha and writes it as PNG.
+/// Draws `img` into a w x h sRGB bitmap and writes it as PNG (with alpha), or as JPEG for a .jpg.
 func render(_ img: NSImage, _ w: Int, _ h: Int, to url: URL) {
     guard let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4,
@@ -36,18 +36,22 @@ func render(_ img: NSImage, _ w: Int, _ h: Int, to url: URL) {
     ctx.flushGraphics()
     NSGraphicsContext.restoreGraphicsState()
     let srgb = rep.converting(to: .sRGB, renderingIntent: .default) ?? rep
-    guard let png = srgb.representation(using: .png, properties: [:]) else { fatalError("png") }
-    try! png.write(to: url)
+    let jpeg = url.pathExtension == "jpg"
+    guard let data = srgb.representation(using: jpeg ? .jpeg : .png, properties: jpeg ? [.compressionFactor: 0.9] : [:]) else { fatalError("encode") }
+    try! data.write(to: url)
     print("wrote \(url.path.replacingOccurrences(of: root.path + "/", with: "")) (\(w)x\(h))")
 }
 
-let app = load("haffa-icon.svg")
+let app = load("icon/haffa-icon.svg")
 for (name, px) in [("source.png", 1024), ("icon.png", 512), ("128x128@2x.png", 256), ("128x128.png", 128), ("32x32.png", 32)] {
     render(app, px, px, to: icons.appendingPathComponent(name))
 }
 render(app, 128, 128, to: root.appendingPathComponent("ui/icon.png"))
-render(load("haffa-tray.svg"), 44, 44, to: icons.appendingPathComponent("tray.png"))
-render(load("haffa-dmg.svg"), 1320, 800, to: icons.appendingPathComponent("dmg-background.png"))
+render(load("icon/haffa-tray.svg"), 44, 44, to: icons.appendingPathComponent("tray.png"))
+render(load("icon/haffa-dmg.svg"), 1320, 800, to: icons.appendingPathComponent("dmg-background.png"))
+for theme in ["dark", "light"] {
+    render(load("backdrops/haffa-\(theme).svg"), 1024, 1536, to: root.appendingPathComponent("ui/backdrops/haffa-\(theme).jpg"))
+}
 
 // .icns: the standard iconset, then iconutil.
 let iconset = FileManager.default.temporaryDirectory.appendingPathComponent("haffa-\(getpid()).iconset")

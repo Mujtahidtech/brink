@@ -12,25 +12,25 @@ const ICONS = {
   scrub: '<svg viewBox="0 0 24 24"><path d="M8.5 6.5v11L18 12z"/></svg>',
 };
 
-// What the glass bends: a band of Haffa's ribbons, picked per level (the image is 1024 x 1536).
-// Teal waves for sound, amber folds for light, orange for the keyboard; grey when muted.
+// What the glass bends: a band of Haffa's backdrop, picked per level (the image is 1024 x 1536).
+// Teal for sound, amber for light, orange for the keyboard; grey when muted.
 const BANDS = {
   volume: { y: 1270, grey: false },
   muted: { y: 1270, grey: true },
-  brightness: { y: 560, grey: false },
-  monitor: { y: 560, grey: false },
-  keyboard: { y: 250, grey: false },
+  brightness: { y: 440, grey: false },
+  monitor: { y: 440, grey: false },
+  keyboard: { y: 200, grey: false },
   back: { y: 1270, grey: false },
   forward: { y: 1270, grey: false },
   scrub: { y: 1270, grey: false },
 };
-const ribbon = new Image();
-ribbon.src = "backdrops/ribbons-dark.jpg";
+const artwork = new Image();
+artwork.src = "backdrops/haffa-dark.jpg";
 const backdrops = {};
 
 function backdropFor(key) {
   if (backdrops[key]) return backdrops[key];
-  backdrops[key] = ribbon.decode().then(
+  backdrops[key] = artwork.decode().then(
     () =>
       new Promise((resolve) => {
         const band = BANDS[key] || BANDS.volume;
@@ -38,8 +38,8 @@ function backdropFor(key) {
         c.width = 528;
         c.height = 108;
         const g = c.getContext("2d", { willReadFrequently: band.grey });
-        const sw = ribbon.naturalWidth, sh = (sw * c.height) / c.width;
-        g.drawImage(ribbon, 0, band.y - sh / 2, sw, sh, 0, 0, c.width, c.height);
+        const sw = artwork.naturalWidth, sh = (sw * c.height) / c.width;
+        g.drawImage(artwork, 0, band.y - sh / 2, sw, sh, 0, 0, c.width, c.height);
         if (band.grey) {
           // No ctx.filter in WebKit: desaturate by hand.
           const px = g.getImageData(0, 0, c.width, c.height);
@@ -72,15 +72,15 @@ const SPAN = 146 - 6; // the thumb fills the track, 3px in from each side
 let shown = "";
 
 // Seconds as the HUD shows them: "+15 s", "−1:30".
-function jump(t) {
-  const a = Math.round(Math.abs(t));
-  const sign = t < 0 ? "\u2212" : "+";
-  return a < 60 ? `${sign}${a} s` : `${sign}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
+function jump(secs) {
+  const a = Math.round(Math.abs(secs));
+  const sign = secs < 0 ? "\u2212" : "+";
+  return a < 60 ? t("hud.seconds", { sign, n: a }) : `${sign}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
 }
 
 // A playhead time: "4:05", "1:02:09".
-function clock(t) {
-  const a = Math.max(0, Math.round(t));
+function clock(secs) {
+  const a = Math.max(0, Math.round(secs));
   const h = Math.floor(a / 3600), m = Math.floor((a % 3600) / 60), s = String(a % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
@@ -125,14 +125,14 @@ function render(h) {
   const level = muted ? 0 : Math.max(0, Math.min(1, h.level));
   $("#thumb").style.width = `${Math.round(level * SPAN)}px`;
   document.body.className = key;
-  $("#pct").textContent = muted ? "Muted" : `${Math.round(level * 100)}%`;
+  $("#pct").textContent = muted ? t("hud.muted") : `${Math.round(level * 100)}%`;
 }
 
 // Ready every level's backdrop now, so the first slide never shows a blank pill.
 Object.keys(BANDS).forEach(backdropFor);
 
-window.__TAURI__?.event.listen("haffa://hud", (e) => render(e.payload));
-
 // Browser preview: hud.html?demo=volume&level=0.62[&muted]
 const q = new URLSearchParams(location.search);
-render({ kind: q.get("demo") || "volume", level: Number(q.get("level") ?? 0.5), muted: q.has("muted"), secs: Number(q.get("secs") ?? 0) });
+let last = { kind: q.get("demo") || "volume", level: Number(q.get("level") ?? 0.5), muted: q.has("muted"), secs: Number(q.get("secs") ?? 0) };
+followLanguage(() => render(last));
+window.__TAURI__?.event.listen("haffa://hud", (e) => render((last = e.payload)));

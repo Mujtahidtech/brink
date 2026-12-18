@@ -28,6 +28,8 @@ Privacy & Security → Accessibility and add the new one.
 Pull requests run these on CI, so run them first:
 
 ```bash
+node --test tests/*.test.mjs   # translations and version
+python3 scripts/third-party-licenses.py --check
 cd src-tauri
 cargo test --lib
 cargo clippy --all-targets -- -D warnings
@@ -47,6 +49,8 @@ Some tests talk to real hardware: a monitor over DDC/CI, or something playing. T
 - New settings go in `settings.rs` with a default. Saved settings files from older versions must
   still load, so new fields must default to something sensible.
 - Comments explain why something is done, not what the next line does.
+- Words people see go in `ui/i18n`, in every language, never in the code. Rust sends the panel names
+  ("nameEmpty"), not sentences. The tests catch a missing or stray one.
 - The panel UI is plain HTML, CSS and JavaScript in `ui/`. It renders in WebKit, so test there:
   some canvas features (like `ctx.filter`) don't exist in WebKit.
 

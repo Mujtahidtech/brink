@@ -86,7 +86,7 @@ liquid-glass[data-renderer="webgl"][data-ready] [glass] { background: transparen
 .view[hidden] { display: none; }
 
 /* ---------- header ---------- */
-.top { display: flex; align-items: center; gap: 8px; padding: 2px 2px 12px 4px; min-height: 32px; }
+.top { display: flex; align-items: center; gap: 8px; padding-block: 2px 12px; padding-inline: 4px 2px; min-height: 32px; }
 .word { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; flex: 1; text-shadow: 0 1px 6px var(--shade); }
 .logo { width: 22px; height: 22px; border-radius: 6px; background: url("icon.png") center / 124% no-repeat; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(255, 255, 255, 0.12); }
 .chip { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--sub); height: 24px; padding: 0 10px; border-radius: 12px; }
@@ -201,8 +201,8 @@ liquid-glass[data-renderer="webgl"][data-ready] [glass] { background: transparen
 
 /* ---------- tiles ---------- */
 /* Control Center style: a glass tile, a small disc that lights up orange when the feature is on. */
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-.tile { display: flex; align-items: center; gap: 9px; height: 50px; padding: 0 10px; border-radius: 14px; text-align: left; }
+.tiles { display: grid; grid-template-columns: minmax(0, auto) minmax(0, auto); gap: 8px; margin-bottom: 8px; }
+.tile { display: flex; align-items: center; gap: 7px; height: 50px; padding: 0 8px; border-radius: 14px; text-align: start; }
 .disc {
   flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   color: var(--sub); background: rgba(0, 0, 0, 0.07); transition: background 0.2s, color 0.2s, box-shadow 0.2s;
@@ -225,7 +225,7 @@ liquid-glass[data-renderer="webgl"][data-ready] [glass] { background: transparen
 }
 /* The fill runs flush under the glass, clipped by the slider's own corners. */
 .cc-fill {
-  position: absolute; inset: 0 auto 0 0; width: 50%;
+  position: absolute; inset-block: 0; inset-inline-start: 0; width: 50%;
   background: rgba(255, 255, 255, 0.7);
   box-shadow: 1px 0 0 rgba(255, 255, 255, 0.9);
   transition: width 0.08s linear;
@@ -300,12 +300,12 @@ h6 { font-size: 11px; font-weight: 700; color: var(--sub); padding: 12px 6px 6px
 .select { position: relative; flex: none; }
 .select select {
   -webkit-appearance: none; appearance: none; font: inherit; font-size: 12px; color: var(--text);
-  background: rgba(255, 255, 255, 0.55); border: 0; border-radius: 99px; padding: 4px 24px 4px 11px; outline: none;
+  background: rgba(255, 255, 255, 0.55); border: 0; border-radius: 99px; padding-block: 4px; padding-inline: 11px 24px; outline: none;
   box-shadow: inset 0 0.5px 0 #fff, 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 :root[data-theme="dark"] .select select { background: rgba(255, 255, 255, 0.12); box-shadow: none; }
 .select::after {
-  content: ""; position: absolute; right: 8px; top: 50%; width: 8px; height: 10px; transform: translateY(-50%); pointer-events: none;
+  content: ""; position: absolute; inset-inline-end: 8px; top: 50%; width: 8px; height: 10px; transform: translateY(-50%); pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 10'%3E%3Cpath d='M1.5 3.5 4 1l2.5 2.5M1.5 6.5 4 9l2.5-2.5' fill='none' stroke='%23888' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .seg { display: flex; padding: 2px; border-radius: 99px; background: rgba(120, 120, 128, 0.2); }
@@ -336,7 +336,7 @@ h6 { font-size: 11px; font-weight: 700; color: var(--sub); padding: 12px 6px 6px
 .field textarea, .stripped pre { display: block; font: 11px/1.45 ui-monospace, "SF Mono", Menlo, monospace; resize: none; }
 :root[data-theme="dark"] .field input, :root[data-theme="dark"] .field textarea { background: rgba(255, 255, 255, 0.1); }
 .field :is(input, textarea, select):focus-visible, .combo button:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
-.select.wide select { width: 100%; border-radius: 8px; padding: 6px 24px 6px 9px; }
+.select.wide select { width: 100%; border-radius: 8px; padding-block: 6px; padding-inline: 9px 24px; }
 .field p { font-size: 11px; line-height: 1.35; margin-top: 5px; color: var(--sub); }
 .field p.error { color: var(--bad); font-weight: 600; }
 .field p.warning { color: var(--caution); }
@@ -368,11 +368,11 @@ h6 { font-size: 11px; font-weight: 700; color: var(--sub); padding: 12px 6px 6px
 
 /* ---------- menu / toast ---------- */
 .menu {
-  position: absolute; right: 12px; bottom: 52px; min-width: 190px; padding: 5px; border-radius: 12px; z-index: 10;
+  position: absolute; inset-inline-end: 12px; bottom: 52px; min-width: 190px; padding: 5px; border-radius: 12px; z-index: 10;
   background: var(--menu); color: var(--text); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), 0 0 0 0.5px var(--line);
 }
 .menu[hidden] { display: none; }
-.menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 7px; font-size: 13px; }
+.menu button { display: block; width: 100%; text-align: start; padding: 6px 10px; border-radius: 7px; font-size: 13px; }
 .menu button:hover { background: var(--accent); color: #fff; }
 .menu hr { border: 0; border-top: 0.5px solid var(--line); margin: 4px 8px; }
 .toast { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); white-space: nowrap; z-index: 11; background: var(--menu); color: var(--text); font-size: 12px; padding: 7px 13px; border-radius: 99px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); }
@@ -404,3 +404,18 @@ h6 { font-size: 11px; font-weight: 700; color: var(--sub); padding: 12px 6px 6px
 #lab-log { list-style: none; height: 100px; margin-top: 8px; padding-top: 7px; border-top: 0.5px solid var(--line); font-size: 11px; line-height: 15px; overflow: hidden; }
 #lab-log li:not(:first-child) { color: var(--sub); }
 .lab-note { padding: 10px 6px 2px; text-shadow: 0 1px 6px var(--shade); }
+
+/* ---------- right to left ---------- */
+/* Words and controls run the other way (the rules above use start and end). The trackpad doesn't:
+   its left edge is on the left in every language, so the mirror and the lab's drawing keep
+   their sides, and so do numbers, key signs and arrows that name a direction. */
+.mirror { direction: ltr; }
+.mirror .readout, .mirror .ce-mid, .mirror .cchip small, .mirror .cchip b { unicode-bidi: plaintext; }
+.cc-val, #readout-value, .cap .pct, .cheats i, .combo { direction: ltr; unicode-bidi: isolate; }
+#f-app, #f-url, #f-command, #p-bundle, #share-text, .stripped pre { direction: ltr; }
+[dir="rtl"] .back svg { transform: scaleX(-1); }
+[dir="rtl"] .switch::after { left: auto; right: 2px; }
+[dir="rtl"] .switch:checked::after { transform: translateX(-10px); }
+[dir="rtl"] .switch:checked:active::after { transform: translateX(-10px) scale(1.25); }
+/* Arabic letters join: spacing meant for Latin capitals would pull them apart. */
+:lang(ar) { letter-spacing: 0 !important; }

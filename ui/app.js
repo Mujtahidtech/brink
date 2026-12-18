@@ -11,20 +11,28 @@ const mockState = {
   settings: {
     enabled: true, haptic: "medium", quickMute: true, corners: { topLeft: "off", topRight: "mute", bottomLeft: "off", bottomRight: "off" }, customActions: [], allowShell: false, profiles: [], mediaStrip: true, topStrip: true, reverseSwipe: false, tapToPlay: false, bottomSeek: true,
     sensitivity: 2, edgeWidth: 0.12, swapSides: false, activeArea: "anywhere", requireModifier: false,
-    freezeCursor: true, fineControl: true, preciseSliding: false, appearance: "dark", backdrop: "ribbons", openAtLogin: true,
+    freezeCursor: true, fineControl: true, preciseSliding: false, appearance: "dark", backdrop: "ribbons", language: "system", openAtLogin: true,
     magicMouse: false, windowGestures: true, dockGestures: true, dragDividers: true, windowKeys: false, levelHud: true, monitorBrightness: true, onboarded: true,
   },
   profile: null,
   levels: { volume: 0.62, brightness: 0.48, muted: false },
   trusted: true,
-  version: "1.0.0",
+  version: "0.1.0",
+};
+// The app decides the language itself (src-tauri/src/lang.rs). Here ?lang=ar or ?lang=en stands in
+// for the Mac's, or the browser's own.
+const mockLanguage = () => {
+  const { language } = mockState.settings;
+  if (language !== "system") return language;
+  const asked = new URLSearchParams(location.search).get("lang") || navigator.language;
+  return asked.startsWith("ar") ? "ar" : "en";
 };
 
 const listeners = {};
 const api = {
   invoke(cmd, args) {
     if (!mock) return T.core.invoke(cmd, args);
-    if (cmd === "get_state") return Promise.resolve(structuredClone(mockState));
+    if (cmd === "get_state") return Promise.resolve({ ...structuredClone(mockState), language: mockLanguage() });
     if (cmd === "get_levels") return Promise.resolve({ ...mockState.levels });
     if (cmd === "wallpaper") {
       const wall = new URLSearchParams(location.search).get("wall");
@@ -33,6 +41,7 @@ const api = {
     if (cmd === "placement") return Promise.resolve(null);
     if (cmd === "set_settings") {
       Object.assign(mockState.settings, args.patch);
+      if (args.patch.language) window.haffa.emit("haffa://language", mockLanguage());
       return Promise.resolve(structuredClone(mockState.settings));
     }
     if (cmd === "set_lab") return Promise.resolve(mockLab(args.on));
@@ -70,12 +79,12 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 let state = null;
 
 // What a double-tap in each corner can do (matches the app's CornerAction).
-const CORNER_ACTIONS = {
-  off: "Nothing", mute: "Mute sound", muteMic: "Mute microphone", playPause: "Play or pause", nextTrack: "Next track",
-  missionControl: "Mission Control", appWindows: "App windows", showDesktop: "Show desktop", spotlight: "Spotlight",
-  screenshot: "Screenshot", lockScreen: "Lock screen", sleepDisplay: "Sleep display",
-};
-const CORNER_NAMES = { topLeft: "Top left", topRight: "Top right", bottomLeft: "Bottom left", bottomRight: "Bottom right" };
+const CORNER_ACTIONS = [
+  "off", "mute", "muteMic", "playPause", "nextTrack", "missionControl", "appWindows", "showDesktop", "spotlight", "screenshot", "lockScreen", "sleepDisplay",
+];
+const CORNERS = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
+const cornerName = (k) => t(`corner.${k}`);
+const builtInName = (a) => t(`corner.action.${CORNER_ACTIONS.includes(a) ? a : "off"}`);
 
 let live = null; // { control, y } while a finger is on an edge
 let visible = true;
@@ -102,7 +111,7 @@ function renderMirror() {
     // (on the fill once the level passes ~85%), the glyph at the bottom (on glass below ~12%).
     cap.classList.toggle("pct-on-fill", (v ?? 0) > 0.85);
     cap.classList.toggle("glyph-on-glass", (v ?? 0) < 0.12 || (isVol && state.levels.muted));
-    cap.querySelector(".pct").textContent = isVol && state.levels.muted ? "Off" : pct(v);
+    cap.querySelector(".pct").textContent = isVol && state.levels.muted ? t("readout.capMuted") : pct(v);
     const g = cap.querySelector(".glyph");
     if (g.dataset.k !== ctl) (g.innerHTML = isVol ? SPK : SUN), (g.dataset.k = ctl);
     if (live && live.control === ctl) cap.querySelector(".finger").style.top = `${(1 - live.y) * 100}%`;
@@ -110,7 +119,7 @@ function renderMirror() {
   for (const dot of $$(".corner[data-corner]")) {
     const a = s.quickMute ? (s.corners || {})[dot.dataset.corner] || "off" : "off";
     dot.hidden = a === "off";
-    dot.title = `Double-tap: ${actionName(s, a)}`;
+    dot.title = t("mirror.doubleTap", { action: actionName(s, a) });
   }
   $("#strip-top").classList.toggle("has-l", !$('.corner[data-corner="topLeft"]').hidden);
   for (const [id, on, ctl] of [["#strip-top", s.topStrip, "keyboard"], ["#strip-media", s.mediaStrip, "media"]]) {
@@ -120,18 +129,18 @@ function renderMirror() {
     el.classList.toggle("live", !!isLive);
     if (isLive) el.querySelector(".finger").style.left = `${live.y * 100}%`;
   }
-  $("#swap-desc").textContent = s.swapSides ? "Volume left, brightness right" : "Brightness left, volume right";
+  $("#swap-desc").textContent = t(s.swapSides ? "edges.swap.on" : "edges.swap.off");
 }
 
 function showReadout(control) {
   if (control === "keyboard" || control === "media") {
     $("#readout-value").textContent = "";
-    $("#readout-label").textContent = control === "keyboard" ? "Keyboard light" : "Swipe to skip";
+    $("#readout-label").textContent = t(control === "keyboard" ? "readout.keyboard" : "readout.media");
   } else {
     const v = control === "volume" ? state.levels.volume : state.levels.brightness;
     const muted = control === "volume" && state.levels.muted;
-    $("#readout-value").textContent = muted ? "Muted" : `${pct(v)}%`;
-    $("#readout-label").textContent = control === "volume" ? "Volume" : "Brightness";
+    $("#readout-value").textContent = muted ? t("readout.muted") : `${pct(v)}%`;
+    $("#readout-label").textContent = t(control === "volume" ? "readout.volume" : "readout.brightness");
   }
   clearTimeout(readoutTimer);
   readoutTimer = setTimeout(() => {
@@ -142,19 +151,19 @@ function showReadout(control) {
 }
 
 function idleHint() {
-  if (!state.settings.enabled) return "Edges are off";
+  if (!state.settings.enabled) return t("readout.off");
   const s = state.settings;
-  return s.requireModifier ? "Hold Fn or ⌥ and slide an edge" : "Slide an edge";
+  return t(s.requireModifier ? "readout.modifier" : "readout.idle");
 }
 
 function renderControls() {
   const s = state.settings;
-  $$(".tile[data-tile]").forEach((t) => {
-    const k = t.dataset.tile;
-    t.classList.toggle("on", k === "haptic" ? s.haptic !== "off" : !!s[k]);
+  $$(".tile[data-tile]").forEach((el) => {
+    const k = el.dataset.tile;
+    el.classList.toggle("on", k === "haptic" ? s.haptic !== "off" : !!s[k]);
   });
-  $("#haptic-label").textContent = s.haptic[0].toUpperCase() + s.haptic.slice(1);
-  $("#corners-label").textContent = editingCorners ? "Pick an action" : cornersLabel(s);
+  $("#haptic-label").textContent = t(`haptic.${s.haptic}`);
+  $("#corners-label").textContent = editingCorners ? t("tile.corners.editing") : cornersLabel(s);
   renderActions(s);
   renderProfiles(s);
   $$("select[data-corner]").forEach((el) => {
@@ -166,7 +175,7 @@ function renderControls() {
   });
   $('.tile[data-tile="quickMute"]').classList.toggle("on", anyCorner(s));
   $('.tile[data-tile="quickMute"]').classList.toggle("open", editingCorners);
-  $("#menu-enabled").textContent = s.enabled ? "Pause Haffa" : "Resume Haffa";
+  $("#menu-enabled").textContent = t(s.enabled ? "menu.pause" : "menu.resume");
   $("#cheats-title").classList.toggle("off", !s.windowGestures);
   $("#cheats-dock").classList.toggle("off", !s.dockGestures);
   $$(".cc-slider").forEach(paintSlider);
@@ -187,13 +196,13 @@ function renderStatus() {
   const chip = $("#status");
   const p = state.profile; // the app in front has its own
   chip.className = `chip ${!state.trusted ? "warn" : !state.settings.enabled || (p && !p.enabled) ? "off" : ""}`;
-  const ready = p ? (p.enabled ? `${p.name} profile` : `Off in ${p.name}`) : "Ready";
-  chip.querySelector("span").textContent = !state.trusted ? "Needs access" : state.settings.enabled ? ready : "Paused";
+  const ready = p ? (t(p.enabled ? "status.profile" : "status.offInApp", { app: p.name })) : t("status.ready");
+  chip.querySelector("span").textContent = !state.trusted ? t("status.needsAccess") : state.settings.enabled ? ready : t("status.paused");
   $("#guide").hidden = state.trusted && state.settings.onboarded;
   $("#newer-settings").hidden = !state.newerSettings;
   $("#step-access").classList.toggle("done", state.trusted);
   $("#step-slide").classList.toggle("waiting", !state.trusted);
-  $("#version").textContent = `Version ${state.version}`;
+  $("#version").textContent = t("about.version", { version: state.version });
 }
 
 function render() {
@@ -244,7 +253,7 @@ async function loadWallpaper() {
 //     least `target` bright, so #18191b text keeps ~10:1; Dark pixels at most `target`, so white
 //     text does. Pixels that already pass are untouched, so there are no patches.
 const TONE = {
-  ribbons: { dark: { sat: 0.32, contrast: 0.66, base: [0.07, 0.075, 0.085], mix: 0.52 }, light: { sat: 0.3, contrast: 0.6, base: [0.955, 0.95, 0.935], mix: 0.5 } },
+  haffa: { dark: { sat: 0.32, contrast: 0.66, base: [0.07, 0.075, 0.085], mix: 0.52 }, light: { sat: 0.3, contrast: 0.6, base: [0.955, 0.95, 0.935], mix: 0.5 } },
   wallpaper: { dark: { sat: 0.8, contrast: 0.85, base: [0.07, 0.075, 0.085], mix: 0.3 }, light: { sat: 0.8, contrast: 0.85, base: [0.955, 0.95, 0.935], mix: 0.25 } },
 };
 const FLOOR = { light: { target: 0.5, toward: 1.0 }, dark: { target: 0.05, toward: 0.006 } };
@@ -262,7 +271,7 @@ function processBackdrop(g, width, height, dark, mask, tone) {
   const f = dark ? FLOOR.dark : FLOOR.light;
   const img = g.getImageData(0, 0, width, height);
   const d = img.data;
-  const t = f.toward;
+  const to = f.toward;
   const [br, bg, bb] = tone.base;
   for (let i = 0; i < d.length; i += 4) {
     // 1. tone (sRGB 0..1)
@@ -276,9 +285,9 @@ function processBackdrop(g, width, height, dark, mask, tone) {
     const m = mask[i + 3] / 255;
     if (m > 0) {
       const L = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
-      let a = dark ? (L > f.target ? (L - f.target) / (L - t) : 0) : L < f.target ? (f.target - L) / (t - L) : 0;
+      let a = dark ? (L > f.target ? (L - f.target) / (L - to) : 0) : L < f.target ? (f.target - L) / (to - L) : 0;
       a = Math.min(1, a) * m;
-      r += (t - r) * a; gg += (t - gg) * a; b += (t - b) * a;
+      r += (to - r) * a; gg += (to - gg) * a; b += (to - b) * a;
     }
     d[i] = fromLin[(r * 4095) | 0];
     d[i + 1] = fromLin[(gg * 4095) | 0];
@@ -297,18 +306,18 @@ function paintFallback(g, w, h) {
   g.fillRect(0, 0, w, h);
 }
 
-const ribbons = {};
-function ribbon(theme) {
-  // backdrops/ribbons-light.jpg and -dark.jpg; dark falls back to light if it is missing.
-  if (!ribbons[theme]) {
-    ribbons[theme] = new Promise((resolve) => {
+const artworks = {};
+function artwork(theme) {
+  // backdrops/haffa-light.jpg and -dark.jpg; dark falls back to light if it is missing.
+  if (!artworks[theme]) {
+    artworks[theme] = new Promise((resolve) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => resolve(theme === "dark" ? ribbon("light") : null);
-      img.src = `backdrops/ribbons-${theme}.jpg`;
+      img.onerror = () => resolve(theme === "dark" ? artwork("light") : null);
+      img.src = `backdrops/haffa-${theme}.jpg`;
     });
   }
-  return ribbons[theme];
+  return artworks[theme];
 }
 
 // Text and icons, and how far around each the backdrop must clear the contrast floor.
@@ -373,7 +382,7 @@ async function paintBackdrop() {
   if (!w || !h) return;
   const dark = document.documentElement.dataset.theme === "dark";
   const useWall = state?.settings?.backdrop === "wallpaper" && wallpaper;
-  const rib = useWall ? null : await ribbon(dark ? "dark" : "light");
+  const art = useWall ? null : await artwork(dark ? "dark" : "light");
   if (seq !== paintSeq) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const c = document.createElement("canvas");
@@ -389,12 +398,12 @@ async function paintBackdrop() {
     const sx = (p.x - ox) / k, sy = (p.y - oy) / k;
     g.drawImage(wallpaper, sx, sy, w / k, h / k, 0, 0, c.width, c.height);
     softBlur(g, c.width, c.height, 3);
-  } else if (rib) {
-    cover(g, rib, c.width, c.height, 0.5, 0.35);
+  } else if (art) {
+    cover(g, art, c.width, c.height, 0.5, 0.35);
   } else {
     paintFallback(g, c.width, c.height);
   }
-  const tone = TONE[useWall ? "wallpaper" : "ribbons"][dark ? "dark" : "light"];
+  const tone = TONE[useWall ? "wallpaper" : "haffa"][dark ? "dark" : "light"];
   processBackdrop(g, c.width, c.height, dark, legibilityMask(scene, c.width, c.height, dpr), tone);
   c.toBlob((blob) => {
     if (!blob || seq !== paintSeq) return;
@@ -422,11 +431,11 @@ async function patch(p) {
 }
 
 function toast(msg, ms = 2200) {
-  const t = $("#toast");
-  t.textContent = msg;
-  t.hidden = false;
+  const el = $("#toast");
+  el.textContent = msg;
+  el.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => (t.hidden = true), ms);
+  toast.timer = setTimeout(() => (el.hidden = true), ms);
 }
 
 // ---------- capsule sliders ----------
@@ -456,7 +465,8 @@ $$(".cc-slider").forEach((el) => {
   const min = +el.dataset.min, max = +el.dataset.max, step = +el.dataset.step;
   const valueAt = (x) => {
     const r = el.getBoundingClientRect();
-    const p = Math.min(1, Math.max(0, (x - r.left - 18) / (r.width - 36)));
+    const along = isRtl() ? r.right - x : x - r.left; // sliders fill from where reading starts
+    const p = Math.min(1, Math.max(0, (along - 18) / (r.width - 36)));
     return Math.round((min + p * (max - min)) / step) * step;
   };
   el.addEventListener("pointerdown", (e) => {
@@ -494,7 +504,7 @@ $$("select[data-corner]").forEach((el) => {
 function setCorner(corner, action) {
   const s = state.settings;
   const corners = {};
-  for (const k of Object.keys(CORNER_NAMES)) corners[k] = cornerAt(s, k);
+  for (const k of CORNERS) corners[k] = cornerAt(s, k);
   corners[corner] = action;
   // Corners are on while any corner has an action; setting them all to Nothing turns them off.
   return patch({ corners, quickMute: Object.values(corners).some((a) => a !== "off") });
@@ -505,9 +515,9 @@ $$(".seg[data-key]").forEach((el) =>
     if (b) patch({ [el.dataset.key]: b.dataset.value });
   }),
 );
-$$(".tile[data-tile]").forEach((t) =>
-  t.addEventListener("click", () => {
-    const k = t.dataset.tile;
+$$(".tile[data-tile]").forEach((el) =>
+  el.addEventListener("click", () => {
+    const k = el.dataset.tile;
     if (k === "quickMute") return setEditingCorners(!editingCorners);
     if (k === "haptic") {
       const next = HAPTICS[(HAPTICS.indexOf(state.settings.haptic) + 1) % HAPTICS.length];
@@ -560,7 +570,7 @@ function flashCorner(k) {
 
 // What a corner does right now: nothing at all while corners are switched off.
 const cornerAt = (s, k) => (s.quickMute ? (s.corners || {})[k] || "off" : "off");
-const anyCorner = (s) => Object.keys(CORNER_NAMES).some((k) => cornerAt(s, k) !== "off");
+const anyCorner = (s) => CORNERS.some((k) => cornerAt(s, k) !== "off");
 
 // The Corners tile opens corner setup on the trackpad mirror itself.
 let editingCorners = false;
@@ -576,9 +586,9 @@ document.addEventListener("keydown", (e) => {
 
 function cornersLabel(s) {
   const set = Object.entries(s.corners || {}).filter(([, a]) => a !== "off");
-  if (!s.quickMute || !set.length) return "Double-tap";
-  if (set.length === 1) return `${CORNER_NAMES[set[0][0]]}: ${actionName(s, set[0][1])}`;
-  return `${set.length} corners set`;
+  if (!s.quickMute || !set.length) return t("tile.corners.idle");
+  if (set.length === 1) return t("corner.assigned", { corner: cornerName(set[0][0]), action: actionName(s, set[0][1]) });
+  return tn("tile.corners.count", set.length);
 }
 
 let mutedBefore = false;
@@ -593,13 +603,23 @@ function onLevels(l) {
   }
 }
 
+/// Every word in the panel again, in another language.
+function switchLanguage(next) {
+  setLanguage(next);
+  relabelActions();
+  relabelLab();
+  $("#readout-value").textContent = "";
+  render();
+  requestAnimationFrame(paintBackdrop); // the legible areas moved
+}
+
 async function boot() {
   state = await api.invoke("get_state");
   mutedBefore = state.levels.muted;
   const q = new URLSearchParams(location.search);
   if (q.get("view") === "settings") showView("settings");
   syncGlass();
-  render();
+  switchLanguage(state.language);
   placementInfo = await api.invoke("placement");
   await loadWallpaper();
   paintBackdrop();
@@ -609,6 +629,7 @@ async function boot() {
     if (moved) paintBackdrop();
   });
 
+  api.listen("haffa://language", switchLanguage);
   api.listen("haffa://levels", onLevels);
   api.listen("haffa://corner", flashCorner);
   api.listen("haffa://edge", (c) => {
@@ -625,7 +646,7 @@ async function boot() {
     }
     if (c && state.trusted && !state.settings.onboarded) {
       patch({ onboarded: true });
-      toast("That’s it. Every edge works the same way.");
+      toast(t("guide.done"));
     }
   });
   api.listen("haffa://trusted", () => {
@@ -637,7 +658,8 @@ async function boot() {
     visible = v;
     if (v) {
       state = await api.invoke("get_state");
-      render();
+      if (state.language !== lang) switchLanguage(state.language);
+      else render();
       // The wallpaper may have changed since last time.
       if (Date.now() - (loadWallpaper.at || 0) > 60000) {
         loadWallpaper.at = Date.now();
