@@ -17,9 +17,9 @@ const ICONS = {
 const BANDS = {
   volume: { y: 1270, grey: false },
   muted: { y: 1270, grey: true },
-  brightness: { y: 560, grey: false },
-  monitor: { y: 560, grey: false },
-  keyboard: { y: 250, grey: false },
+  brightness: { y: 440, grey: false },
+  monitor: { y: 440, grey: false },
+  keyboard: { y: 200, grey: false },
   back: { y: 1270, grey: false },
   forward: { y: 1270, grey: false },
   scrub: { y: 1270, grey: false },
@@ -72,15 +72,15 @@ const SPAN = 146 - 6; // the thumb fills the track, 3px in from each side
 let shown = "";
 
 // Seconds as the HUD shows them: "+15 s", "−1:30".
-function jump(t) {
-  const a = Math.round(Math.abs(t));
-  const sign = t < 0 ? "\u2212" : "+";
+function jump(secs) {
+  const a = Math.round(Math.abs(secs));
+  const sign = secs < 0 ? "\u2212" : "+";
   return a < 60 ? t("hud.seconds", { sign, n: a }) : `${sign}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
 }
 
 // A playhead time: "4:05", "1:02:09".
-function clock(t) {
-  const a = Math.max(0, Math.round(t));
+function clock(secs) {
+  const a = Math.max(0, Math.round(secs));
   const h = Math.floor(a / 3600), m = Math.floor((a % 3600) / 60), s = String(a % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
