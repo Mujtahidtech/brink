@@ -244,7 +244,7 @@ async function loadWallpaper() {
 //     least `target` bright, so #18191b text keeps ~10:1; Dark pixels at most `target`, so white
 //     text does. Pixels that already pass are untouched, so there are no patches.
 const TONE = {
-  ribbons: { dark: { sat: 0.32, contrast: 0.66, base: [0.07, 0.075, 0.085], mix: 0.52 }, light: { sat: 0.3, contrast: 0.6, base: [0.955, 0.95, 0.935], mix: 0.5 } },
+  haffa: { dark: { sat: 0.32, contrast: 0.66, base: [0.07, 0.075, 0.085], mix: 0.52 }, light: { sat: 0.3, contrast: 0.6, base: [0.955, 0.95, 0.935], mix: 0.5 } },
   wallpaper: { dark: { sat: 0.8, contrast: 0.85, base: [0.07, 0.075, 0.085], mix: 0.3 }, light: { sat: 0.8, contrast: 0.85, base: [0.955, 0.95, 0.935], mix: 0.25 } },
 };
 const FLOOR = { light: { target: 0.5, toward: 1.0 }, dark: { target: 0.05, toward: 0.006 } };
@@ -297,18 +297,18 @@ function paintFallback(g, w, h) {
   g.fillRect(0, 0, w, h);
 }
 
-const ribbons = {};
-function ribbon(theme) {
-  // backdrops/ribbons-light.jpg and -dark.jpg; dark falls back to light if it is missing.
-  if (!ribbons[theme]) {
-    ribbons[theme] = new Promise((resolve) => {
+const artworks = {};
+function artwork(theme) {
+  // backdrops/haffa-light.jpg and -dark.jpg; dark falls back to light if it is missing.
+  if (!artworks[theme]) {
+    artworks[theme] = new Promise((resolve) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => resolve(theme === "dark" ? ribbon("light") : null);
-      img.src = `backdrops/ribbons-${theme}.jpg`;
+      img.onerror = () => resolve(theme === "dark" ? artwork("light") : null);
+      img.src = `backdrops/haffa-${theme}.jpg`;
     });
   }
-  return ribbons[theme];
+  return artworks[theme];
 }
 
 // Text and icons, and how far around each the backdrop must clear the contrast floor.
@@ -373,7 +373,7 @@ async function paintBackdrop() {
   if (!w || !h) return;
   const dark = document.documentElement.dataset.theme === "dark";
   const useWall = state?.settings?.backdrop === "wallpaper" && wallpaper;
-  const rib = useWall ? null : await ribbon(dark ? "dark" : "light");
+  const art = useWall ? null : await artwork(dark ? "dark" : "light");
   if (seq !== paintSeq) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const c = document.createElement("canvas");
@@ -389,12 +389,12 @@ async function paintBackdrop() {
     const sx = (p.x - ox) / k, sy = (p.y - oy) / k;
     g.drawImage(wallpaper, sx, sy, w / k, h / k, 0, 0, c.width, c.height);
     softBlur(g, c.width, c.height, 3);
-  } else if (rib) {
-    cover(g, rib, c.width, c.height, 0.5, 0.35);
+  } else if (art) {
+    cover(g, art, c.width, c.height, 0.5, 0.35);
   } else {
     paintFallback(g, c.width, c.height);
   }
-  const tone = TONE[useWall ? "wallpaper" : "ribbons"][dark ? "dark" : "light"];
+  const tone = TONE[useWall ? "wallpaper" : "haffa"][dark ? "dark" : "light"];
   processBackdrop(g, c.width, c.height, dark, legibilityMask(scene, c.width, c.height, dpr), tone);
   c.toBlob((blob) => {
     if (!blob || seq !== paintSeq) return;

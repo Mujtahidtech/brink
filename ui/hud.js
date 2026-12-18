@@ -12,8 +12,8 @@ const ICONS = {
   scrub: '<svg viewBox="0 0 24 24"><path d="M8.5 6.5v11L18 12z"/></svg>',
 };
 
-// What the glass bends: a band of Haffa's ribbons, picked per level (the image is 1024 x 1536).
-// Teal waves for sound, amber folds for light, orange for the keyboard; grey when muted.
+// What the glass bends: a band of Haffa's backdrop, picked per level (the image is 1024 x 1536).
+// Teal for sound, amber for light, orange for the keyboard; grey when muted.
 const BANDS = {
   volume: { y: 1270, grey: false },
   muted: { y: 1270, grey: true },
@@ -24,13 +24,13 @@ const BANDS = {
   forward: { y: 1270, grey: false },
   scrub: { y: 1270, grey: false },
 };
-const ribbon = new Image();
-ribbon.src = "backdrops/ribbons-dark.jpg";
+const artwork = new Image();
+artwork.src = "backdrops/haffa-dark.jpg";
 const backdrops = {};
 
 function backdropFor(key) {
   if (backdrops[key]) return backdrops[key];
-  backdrops[key] = ribbon.decode().then(
+  backdrops[key] = artwork.decode().then(
     () =>
       new Promise((resolve) => {
         const band = BANDS[key] || BANDS.volume;
@@ -38,8 +38,8 @@ function backdropFor(key) {
         c.width = 528;
         c.height = 108;
         const g = c.getContext("2d", { willReadFrequently: band.grey });
-        const sw = ribbon.naturalWidth, sh = (sw * c.height) / c.width;
-        g.drawImage(ribbon, 0, band.y - sh / 2, sw, sh, 0, 0, c.width, c.height);
+        const sw = artwork.naturalWidth, sh = (sw * c.height) / c.width;
+        g.drawImage(artwork, 0, band.y - sh / 2, sw, sh, 0, 0, c.width, c.height);
         if (band.grey) {
           // No ctx.filter in WebKit: desaturate by hand.
           const px = g.getImageData(0, 0, c.width, c.height);

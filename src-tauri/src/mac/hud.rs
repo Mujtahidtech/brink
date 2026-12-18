@@ -1,6 +1,6 @@
 //! Haffa's level HUD: a small glass pill with an icon, a bar and the percentage, shown at the
 //! bottom of the screen the pointer is on while an edge is being slid. The page (ui/hud.html) is a
-//! <liquid-glass> scene: a glass track and thumb over a band of Haffa's ribbons. The window is clear.
+//! <liquid-glass> scene: a glass track and thumb over a band of Haffa's backdrop. The window is clear.
 
 use super::levels::Hud;
 use objc2::msg_send;

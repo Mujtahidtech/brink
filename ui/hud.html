@@ -7,7 +7,7 @@
   <script type="module" src="vendor/liquid-glass.js"></script>
   <style>
     /* Built like the liquid-glass demo's backdrop switcher: a glass track with a glass thumb riding
-       on it, over a vivid backdrop the scene owns (a band of Haffa's ribbons, per level).
+       on it, over a vivid backdrop the scene owns (a band of Haffa's backdrop, per level).
        A desktop window can't see what's behind it, so the HUD brings its own light to bend. */
     html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; cursor: default; user-select: none; }
     body { font: 600 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
@@ -26,7 +26,7 @@
       display: block; box-sizing: border-box; width: 264px; height: 54px; min-height: 0; border-radius: 27px;
       overflow: hidden; clip-path: inset(0 round 27px); background: #101114;
     }
-    /* Three layers of glass over the ribbons, like a level bar:
+    /* Three layers of glass over the backdrop, like a level bar:
          [ icon ] [ track, with the thumb filling it ] [ 62% ]
        The icon and number have their own room, so the fill is never hidden under them. */
     .shell { position: absolute; inset: 0; border-radius: 27px; --glass-press: 1; --glass-pull: 0; --glass-shadow: 0; }

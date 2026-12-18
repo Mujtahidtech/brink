@@ -41,7 +41,10 @@ impl ActiveArea {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Backdrop {
-    Ribbons,
+    /// Haffa's own artwork. The name settings files use is from upstream's picture, long gone;
+    /// it stays so that every version can read them.
+    #[serde(rename = "ribbons")]
+    Haffa,
     Wallpaper,
 }
 
@@ -245,7 +248,7 @@ impl Default for Settings {
             // Only used on monitors that answer a DDC/CI read; others get the key.
             external_monitors: true,
             appearance: Appearance::Dark,
-            backdrop: Backdrop::Ribbons,
+            backdrop: Backdrop::Haffa,
             open_at_login: false,
             magic_mouse: false,
             window_gestures: true,
