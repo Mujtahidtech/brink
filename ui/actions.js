@@ -3,21 +3,22 @@
 // from an imported file, so they only ever reach the page as text, never as HTML.
 
 const ACTION_TYPES = {
-  shortcut: { label: "Shortcut", field: "shortcut" },
-  app: { label: "Open app", field: "app" },
-  url: { label: "Open address", field: "url" },
-  keys: { label: "Key combo", field: "key" },
-  shell: { label: "Shell command", field: "command" },
+  shortcut: { field: "shortcut" },
+  app: { field: "app" },
+  url: { field: "url" },
+  keys: { field: "key" },
+  shell: { field: "command" },
 };
+const typeName = (type) => t(`actions.type.${type}`);
 const MODS = [["control", "⌃"], ["option", "⌥"], ["shift", "⇧"], ["command", "⌘"]];
 const KEY_LABELS = {
-  Space: "Space", Enter: "↩", Tab: "⇥", Escape: "Esc", Backspace: "⌫", Delete: "⌦", Home: "↖", End: "↘", PageUp: "⇞", PageDown: "⇟",
+  Enter: "↩", Tab: "⇥", Escape: "Esc", Backspace: "⌫", Delete: "⌦", Home: "↖", End: "↘", PageUp: "⇞", PageDown: "⇟",
   ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]",
   Backslash: "\\", IntlBackslash: "§", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backquote: "`",
 };
 const NEW_ACTION = "new";
 
-const keyLabel = (key) => KEY_LABELS[key] || key.replace(/^(Key|Digit)/, "");
+const keyLabel = (key) => (key === "Space" ? t("key.space") : KEY_LABELS[key]) || key.replace(/^(Key|Digit)/, "");
 const comboLabel = (key, mods) => MODS.filter(([m]) => (mods || []).includes(m)).map(([, sign]) => sign).join("") + (key ? keyLabel(key) : "");
 
 function make(tag, props = {}, ...children) {
@@ -32,15 +33,16 @@ const findAction = (s, id) => (s.customActions || []).find((a) => a.id === id);
 /// What a corner's value reads as: a built-in's name, or the user's own.
 function actionName(s, value) {
   const id = customId(value);
-  if (id == null) return CORNER_ACTIONS[value] || "Nothing";
+  if (id == null) return builtInName(value);
   const a = findAction(s, id);
-  if (!a) return "Deleted action";
-  return a.type === "shell" && !s.allowShell ? `${a.name} (off)` : a.name;
+  if (!a) return t("actions.deleted");
+  return a.type === "shell" && !s.allowShell ? t("actions.disabled", { name: a.name }) : a.name;
 }
 
 function describeAction(s, a) {
   const what = a.type === "keys" ? comboLabel(a.key, a.mods) : a[ACTION_TYPES[a.type].field];
-  return `${ACTION_TYPES[a.type].label}: ${what}${a.type === "shell" && !s.allowShell ? " (off)" : ""}`;
+  const text = t("actions.describe", { type: typeName(a.type), what });
+  return a.type === "shell" && !s.allowShell ? t("actions.disabled", { name: text }) : text;
 }
 
 function renderActions(s) {
@@ -48,24 +50,24 @@ function renderActions(s) {
   if (s.allowShell) $("#shell-confirm").hidden = true;
   $("#export-btn").disabled = !(s.customActions || []).length && !(s.profiles || []).length;
   // Rebuilt only when something changed, so an open menu isn't pulled away.
-  const key = JSON.stringify([s.customActions, s.allowShell]);
+  const key = JSON.stringify([lang, s.customActions, s.allowShell]);
   if (renderActions.key === key) return;
   renderActions.key = key;
 
   const own = s.customActions || [];
   for (const el of $$("select[data-corner]")) {
-    const builtIn = Object.entries(CORNER_ACTIONS).map(([value, textContent]) => make("option", { value, textContent }));
+    const builtIn = CORNER_ACTIONS.map((value) => make("option", { value, textContent: builtInName(value) }));
     const mine = own.map((a) => make("option", { value: `custom:${a.id}`, textContent: actionName(s, `custom:${a.id}`) }));
     el.replaceChildren(
-      make("optgroup", { label: "Built in" }, ...builtIn),
-      make("optgroup", { label: "Your actions" }, ...mine, make("option", { value: NEW_ACTION, textContent: "New action…" })),
+      make("optgroup", { label: t("actions.group.builtIn") }, ...builtIn),
+      make("optgroup", { label: t("actions.group.own") }, ...mine, make("option", { value: NEW_ACTION, textContent: t("actions.group.new") })),
     );
   }
 
   $("#action-list").replaceChildren(
     ...own.map((a) => {
-      const edit = make("button", { className: "small-btn", textContent: "Edit" });
-      edit.setAttribute("aria-label", `Edit ${a.name}`);
+      const edit = make("button", { className: "small-btn", textContent: t("common.edit") });
+      edit.setAttribute("aria-label", t("actions.edit.label", { name: a.name }));
       edit.addEventListener("click", () => openEditor(a));
       return make("div", { className: "item" }, make("div", { className: "txt" }, make("b", { textContent: a.name }), make("span", { className: "cut", textContent: describeAction(s, a) })), edit);
     }),
@@ -81,7 +83,7 @@ let shortcutNames = null; // null: not known, so nothing to warn about
 
 function openEditor(action, corner = null) {
   editing = { id: action?.id ?? null, corner, from: corner ? "main" : "settings", key: action?.key || "", mods: [...(action?.mods || [])] };
-  $("#editor-title").textContent = action ? "Edit action" : "New action";
+  $("#editor-title").textContent = t(action ? "editor.edit" : "editor.new");
   $("#f-name").value = action?.name || "";
   $("#f-type").value = action?.type || "shortcut";
   for (const f of ["shortcut", "app", "url", "command"]) $(`#f-${f}`).value = action?.[f] || "";
@@ -107,7 +109,7 @@ function renderEditor() {
   for (const row of $$("[data-for]")) row.hidden = row.dataset.for !== type;
   const name = $("#f-shortcut").value.trim();
   $("#shortcut-warning").hidden = !name || !shortcutNames || shortcutNames.includes(name);
-  $("#record-btn").textContent = recording ? "Press the keys…" : editing?.key ? keyLabel(editing.key) : "Record keys";
+  $("#record-btn").textContent = recording ? t("editor.keys.recording") : editing?.key ? keyLabel(editing.key) : t("editor.keys.record");
   $("#record-btn").classList.toggle("on", recording);
   for (const b of $$("[data-mod]")) {
     const on = !!editing?.mods.includes(b.dataset.mod);
@@ -117,10 +119,16 @@ function renderEditor() {
   fit();
 }
 
+/// What the app says is wrong, in words. It sends a code for each thing.
+function problemText(code) {
+  const key = `problem.${code}`;
+  return t(HAFFA_STRINGS.en[key] ? key : "problem.unknown");
+}
+
 function showProblems(problems) {
   for (const p of $$("#view-editor [data-error]")) {
     const found = problems.find((x) => x.field === p.dataset.error);
-    p.textContent = found ? found.message : "";
+    p.textContent = found ? problemText(found.code) : "";
     p.hidden = !found;
   }
 }
@@ -153,7 +161,7 @@ async function saveEditor() {
     if (corner) await setCorner(corner, `custom:${saved.id}`);
     closeEditor(from);
   } catch (problems) {
-    showProblems(Array.isArray(problems) ? problems : [{ field: "name", message: String(problems) }]);
+    showProblems(Array.isArray(problems) ? problems : [{ field: "name", code: String(problems) }]);
     fit();
   }
 }
@@ -161,7 +169,7 @@ async function saveEditor() {
 function resetDelete() {
   clearTimeout(resetDelete.timer);
   delete $("#delete-btn").dataset.sure;
-  $("#delete-btn").textContent = "Delete";
+  $("#delete-btn").textContent = t("common.delete");
 }
 
 async function deleteEdited() {
@@ -169,9 +177,9 @@ async function deleteEdited() {
   if (!btn.dataset.sure) {
     const value = `custom:${editing.id}`;
     const everywhere = [state.settings, ...(state.settings.profiles || [])]; // app profiles use it too
-    const used = everywhere.flatMap((s) => Object.keys(CORNER_NAMES).filter((k) => s.corners[k] === value));
+    const used = everywhere.flatMap((s) => CORNERS.filter((k) => s.corners[k] === value));
     btn.dataset.sure = "1";
-    btn.textContent = used.length ? `Delete? It's on ${used.length} corner${used.length > 1 ? "s" : ""}` : "Really delete?";
+    btn.textContent = used.length ? tn("editor.deleteUsed", used.length) : t("common.reallyDelete");
     resetDelete.timer = setTimeout(resetDelete, 4000);
     return;
   }
@@ -190,10 +198,8 @@ function closeEditor(view) {
 // ---------- export and import ----------
 
 async function openShare(exporting) {
-  $("#share-title").textContent = exporting ? "Export" : "Import";
-  $("#share-hint").textContent = exporting
-    ? "Copy this and keep it or share it. It holds your app profiles and everything in your actions, shell commands too."
-    : "Paste an export. Shell commands, and addresses that open other apps, are left out until you add them yourself. An app that has a profile here keeps it.";
+  $("#share-title").textContent = t(exporting ? "share.export" : "share.import");
+  $("#share-hint").textContent = t(exporting ? "share.export.hint" : "share.import.hint");
   const text = $("#share-text");
   text.readOnly = exporting;
   text.value = exporting ? await api.invoke("export_actions") : "";
@@ -214,7 +220,7 @@ async function copyExport() {
     text.select();
     document.execCommand("copy");
   }
-  toast("Copied");
+  toast(t("share.copied"));
 }
 
 async function runImport() {
@@ -226,14 +232,14 @@ async function runImport() {
     render();
     const line = (textContent) => make("p", { className: "hint", textContent });
     $("#share-result").replaceChildren(
-      line(`${r.added} action${r.added === 1 ? "" : "s"} and ${r.profiles} app profile${r.profiles === 1 ? "" : "s"} added.`),
-      ...r.notes.map((s) => line(`${s}.`)),
-      ...r.skipped.map((s) => line(`Skipped ${s}.`)),
-      ...(r.held.length ? [line("Left out. These can run commands or make other apps do things. Read each one, and add it only if you trust it:")] : []),
+      line(`${tn("share.addedActions", r.added)} ${tn("share.addedProfiles", r.profiles)}`),
+      ...r.notes.map((n) => line(t(`share.cornerOff.${n.corner}`, { name: n.name }))),
+      ...r.skipped.map((x) => line(t("share.skipped", { name: x.name ?? t(`share.unnamed.${x.kind}`, { n: x.number }), why: problemText(x.code) }))),
+      ...(r.held.length ? [line(t("share.held"))] : []),
       ...r.held.map(heldAction),
     );
-  } catch (message) {
-    error.textContent = String(message);
+  } catch (code) {
+    error.textContent = problemText(String(code));
     error.hidden = false;
   }
   fit();
@@ -241,23 +247,23 @@ async function runImport() {
 
 /// One action an import left out: all of its text, and a button that adds it.
 function heldAction(action) {
-  const { label, field } = ACTION_TYPES[action.type];
+  const { field } = ACTION_TYPES[action.type];
   const error = make("p", { className: "error", hidden: true });
-  const add = make("button", { className: "small-btn", textContent: "Add this action" });
+  const add = make("button", { className: "small-btn", textContent: t("share.held.add") });
   add.addEventListener("click", async () => {
     try {
       state.settings = (await api.invoke("save_action", { id: null, action })).settings;
       add.disabled = true;
-      add.textContent = "Added";
+      add.textContent = t("share.held.added");
       error.hidden = true;
       render();
     } catch (problems) {
-      error.textContent = action.type !== "shell" || state.settings.allowShell ? problems[0]?.message || String(problems) : "Turn on shell commands in Settings first, then add it here.";
+      error.textContent = action.type !== "shell" || state.settings.allowShell ? problemText(problems[0]?.code) : t("share.held.shellOff");
       error.hidden = false;
       fit();
     }
   });
-  return make("div", { className: "stripped" }, make("b", { textContent: `${action.name} (${label.toLowerCase()})` }), make("pre", { textContent: action[field] }), error, add);
+  return make("div", { className: "stripped" }, make("b", { textContent: t("share.held.action", { name: action.name, type: typeName(action.type) }) }), make("pre", { textContent: action[field] }), error, add);
 }
 
 // ---------- wiring ----------
@@ -280,8 +286,13 @@ function onActionButton(name) {
   }
 }
 
+function relabelActions() {
+  const type = $("#f-type").value;
+  $("#f-type").replaceChildren(...Object.keys(ACTION_TYPES).map((value) => make("option", { value, textContent: typeName(value) })));
+  if (type) $("#f-type").value = type;
+}
+
 function initActions() {
-  $("#f-type").replaceChildren(...Object.entries(ACTION_TYPES).map(([value, t]) => make("option", { value, textContent: t.label })));
   $("#f-type").addEventListener("change", () => (setRecording(false), showProblems([])));
   $("#f-shortcut").addEventListener("input", renderEditor);
   // Physical key names ("KeyK") match what the app presses, whatever the keyboard layout.
@@ -313,10 +324,10 @@ function mockActions(cmd, args, s) {
     case "export_actions": return JSON.stringify({ haffaActions: 2, actions: s.customActions, profiles: s.profiles }, null, 2);
     case "save_action": {
       const a = args.action, { field } = ACTION_TYPES[a.type], problems = [];
-      if (!a.name.trim()) problems.push({ field: "name", message: "Give it a name" });
-      if (!a[field].trim()) problems.push({ field, message: "Fill this in" });
-      else if (a.type === "url" && !/^[a-z][a-z0-9+.-]*:\S+$/i.test(a.url)) problems.push({ field, message: "Enter a full address, like https://example.com" });
-      if (isShell(a) && !s.allowShell) problems.push({ field, message: "Turn on shell commands first" });
+      if (!a.name.trim()) problems.push({ field: "name", code: "nameEmpty" });
+      if (!a[field].trim()) problems.push({ field, code: { shortcut: "shortcutEmpty", app: "appEmpty", url: "urlInvalid", key: "keyEmpty", command: "commandEmpty" }[field] });
+      else if (a.type === "url" && !/^[a-z][a-z0-9+.-]*:\S+$/i.test(a.url)) problems.push({ field, code: "urlInvalid" });
+      if (isShell(a) && !s.allowShell) problems.push({ field, code: "shellOff" });
       if (problems.length) throw problems;
       const id = args.id ?? Math.max(0, ...s.customActions.map((x) => x.id)) + 1;
       s.customActions = args.id == null ? [...s.customActions, { id, ...a }] : s.customActions.map((x) => (x.id === id ? { id, ...a } : x));
@@ -328,7 +339,7 @@ function mockActions(cmd, args, s) {
       return s;
     case "import_actions": {
       let file;
-      try { file = JSON.parse(args.json); } catch { throw "That isn't a Haffa actions export"; }
+      try { file = JSON.parse(args.json); } catch { throw "importInvalid"; }
       const risky = (a) => isShell(a) || (a.type === "url" && !/^(https?|mailto):/i.test(a.url));
       const safe = file.actions.filter((a) => !risky(a));
       for (const { id, ...action } of safe) mockActions("save_action", { id: null, action }, s);

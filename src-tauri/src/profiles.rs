@@ -2,7 +2,7 @@
 //! Pure (no macOS calls): `mac/workspace.rs` says which app is in front, `resolve` turns that
 //! into the settings the gestures use.
 
-use crate::custom::{problem, Imported, Problem};
+use crate::custom::{problem, Imported, Problem, Skipped, Unlinked};
 use crate::settings::{CornerAction, Corners, Settings, HAFFA_ID};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -21,7 +21,7 @@ pub struct CornerOverrides {
     pub bottom_right: Option<CornerAction>,
 }
 
-const CORNER_NAMES: [&str; 4] = ["top left", "top right", "bottom left", "bottom right"];
+const CORNER_NAMES: [&str; 4] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
 
 impl CornerOverrides {
     pub fn all(&self) -> [Option<CornerAction>; 4] {
@@ -79,17 +79,17 @@ impl Profile {
         let mut out = Vec::new();
         let id = &self.bundle_id;
         if id.is_empty() {
-            out.push(problem("bundleId", "Pick an app or enter its bundle ID"));
+            out.push(problem("bundleId", "bundleEmpty"));
         } else if id.len() > MAX_BUNDLE_ID || !id.chars().all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c)) {
-            out.push(problem("bundleId", "Enter a bundle ID, like com.apple.Safari"));
+            out.push(problem("bundleId", "bundleInvalid"));
         } else if self.is_for(HAFFA_ID) {
             // Opening the panel keeps the profile of the app behind it, so this would never apply.
-            out.push(problem("bundleId", "Haffa can't have a profile for itself"));
+            out.push(problem("bundleId", "bundleHaffa"));
         }
         if self.name.chars().count() > MAX_NAME {
-            out.push(problem("name", "That name is too long"));
+            out.push(problem("name", "nameTooLong"));
         } else if self.name != *id && self.name.chars().any(char::is_control) {
-            out.push(problem("name", "The name can't contain line breaks"));
+            out.push(problem("name", "nameLineBreak"));
         }
         out
     }
@@ -159,14 +159,14 @@ impl Settings {
         let mut problems = profile.problems();
         let at = editing.map(|id| self.profiles.iter().position(|p| p.is_for(id)));
         if at == Some(None) {
-            problems.push(problem("bundleId", "This profile was deleted"));
+            problems.push(problem("bundleId", "profileDeleted"));
         }
         let at = at.flatten();
         if self.profiles.iter().enumerate().any(|(i, p)| Some(i) != at && p.is_for(&profile.bundle_id)) {
-            problems.push(problem("bundleId", "This app already has a profile"));
+            problems.push(problem("bundleId", "profileExists"));
         }
         if editing.is_none() && self.profiles.len() >= MAX_PROFILES {
-            problems.push(problem("bundleId", "There are too many profiles. Delete one first"));
+            problems.push(problem("bundleId", "profilesFull"));
         }
         if !problems.is_empty() {
             return Err(problems);
@@ -189,17 +189,17 @@ impl Settings {
     pub(crate) fn import_profiles(&mut self, profiles: Vec<serde_json::Value>, links: &HashMap<u32, Option<u32>>, out: &mut Imported) {
         for (i, v) in profiles.into_iter().enumerate() {
             let Ok(mut p) = serde_json::from_value::<Profile>(v).map(Profile::tidy) else {
-                out.skipped.push(format!("App profile {}: Haffa can't read it", i + 1));
+                out.skipped.push(Skipped { kind: "profile", number: i + 1, name: None, code: "profileUnreadable" });
                 continue;
             };
             let name: String = p.name.chars().take(MAX_NAME).collect();
             let mut unlinked = Vec::new();
-            for (corner, at) in p.corners.all_mut().into_iter().zip(CORNER_NAMES) {
-                if let Some(CornerAction::Custom(id)) = *corner {
-                    *corner = Some(match links.get(&id).copied().flatten() {
+            for (action, corner) in p.corners.all_mut().into_iter().zip(CORNER_NAMES) {
+                if let Some(CornerAction::Custom(id)) = *action {
+                    *action = Some(match links.get(&id).copied().flatten() {
                         Some(id) => CornerAction::Custom(id),
                         None => {
-                            unlinked.push(format!("{name}: the {at} corner does nothing for now, because its action wasn't added"));
+                            unlinked.push(Unlinked { name: name.clone(), corner });
                             CornerAction::Off
                         }
                     });
@@ -210,7 +210,7 @@ impl Settings {
                     out.profiles += 1;
                     out.notes.extend(unlinked);
                 }
-                Err(p) => out.skipped.push(format!("{name}: {}", p[0].message)),
+                Err(p) => out.skipped.push(Skipped { kind: "profile", number: i + 1, name: Some(name), code: p[0].code }),
             }
         }
     }

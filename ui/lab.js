@@ -2,15 +2,9 @@
 // again when this view or the panel closes. Haffa sends what to draw while it is on; nothing is
 // saved, and the few lines under the picture are gone when it goes off.
 
-const PHASES = { idle: "Ready", candidate: "Deciding", sliding: "Sliding", lost: "Finger lost", spent: "Ignored" };
-const PHASE_HELP = {
-  idle: "No finger down.",
-  candidate: "A finger is in a zone. It could become a slide, a swipe or a tap.",
-  sliding: "The slide follows this finger.",
-  lost: "The finger vanished mid-slide. Waiting a moment for it to come back.",
-  spent: "Done, or not a gesture. Waiting for every finger to lift.",
-};
-const ZONE_NAMES = { left: "left edge", right: "right edge", top: "top edge", bottom: "bottom edge", topLeft: "top left corner", topRight: "top right corner", bottomLeft: "bottom left corner", bottomRight: "bottom right corner" };
+const PHASES = ["idle", "candidate", "sliding", "lost", "spent"];
+const phaseName = (phase) => t(`lab.phase.${phase}`);
+const labZone = (zone) => t(`lab.zone.${zone}`);
 // The drawing's size in SVG units, about a MacBook trackpad's shape.
 const PAD = { w: 296, h: 186 };
 const LAB_LINES = 6;
@@ -28,7 +22,11 @@ function svg(tag, attrs, text) {
   return el;
 }
 
-const zoneName = (shot) => [shot.corner, shot.zone].filter((z, i, all) => z && all.indexOf(z) === i).map((z) => ZONE_NAMES[z]).join(" or ");
+/// The zone a touch is in. Where a corner lies over an edge it could still be either.
+function zoneName({ corner, zone }) {
+  if (corner && zone && corner !== zone) return t("lab.zone.either", { a: labZone(corner), b: labZone(zone) });
+  return labZone(corner || zone);
+}
 
 async function setLab(on) {
   labOn = on;
@@ -65,9 +63,11 @@ function drawLab(shot) {
   $("#lab-touches").replaceChildren(...shot.touches.map((t) => svg("circle", { cx: padX(t.x), cy: padY(t.y), r: 9 })));
   for (const el of $$("#lab-phases [data-phase]")) el.classList.toggle("on", el.dataset.phase === shot.phase);
   const n = shot.touches.length;
-  $("#lab-fingers").textContent = n === 1 ? `1 finger at ${Math.round(shot.touches[0].x * 100)}%, ${Math.round(shot.touches[0].y * 100)}%` : `${n} fingers`;
-  $("#lab-help").textContent = shot.zones.length ? PHASE_HELP[shot.phase] : "Gestures are off right now: Haffa is paused, or off in this app.";
-  if (shot.from) labLine(`${PHASES[shot.from]} → ${PHASES[shot.phase]}${shot.zone ? ` (${zoneName(shot)})` : ""}`);
+  $("#lab-fingers").textContent = n === 1 ? t("lab.fingerAt", { x: Math.round(shot.touches[0].x * 100), y: Math.round(shot.touches[0].y * 100) }) : tn("lab.fingers", n);
+  $("#lab-help").textContent = t(shot.zones.length ? `lab.help.${shot.phase}` : "lab.help.gesturesOff");
+  if (!shot.from) return;
+  const change = { from: phaseName(shot.from), to: phaseName(shot.phase) };
+  labLine(shot.zone ? t("lab.changeIn", { ...change, zone: zoneName(shot) }) : t("lab.change", change));
 }
 
 function labLine(textContent) {
@@ -77,17 +77,20 @@ function labLine(textContent) {
   while (log.children.length > LAB_LINES) log.lastChild.remove();
 }
 
-function initLab() {
+function relabelLab() {
   $("#lab-phases").replaceChildren(
-    ...Object.entries(PHASES).map(([phase, textContent]) => {
-      const el = make("span", { textContent });
+    ...PHASES.map((phase) => {
+      const el = make("span", { textContent: phaseName(phase) });
       el.dataset.phase = phase;
       return el;
     }),
   );
+}
+
+function initLab() {
   $("#lab-on").addEventListener("change", (e) => setLab(e.target.checked));
   api.listen("haffa://lab", drawLab);
-  api.listen("haffa://corner", (k) => labLine(`Double-tap: ${ZONE_NAMES[k]}`));
+  api.listen("haffa://corner", (k) => labLine(t("lab.doubleTap", { zone: labZone(k) })));
   // Haffa switches the lab off itself when the panel closes.
   api.listen("haffa://visible", (v) => {
     if (!v && labOn) (labOn = false), renderLab();

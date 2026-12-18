@@ -75,7 +75,7 @@ let shown = "";
 function jump(t) {
   const a = Math.round(Math.abs(t));
   const sign = t < 0 ? "\u2212" : "+";
-  return a < 60 ? `${sign}${a} s` : `${sign}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
+  return a < 60 ? t("hud.seconds", { sign, n: a }) : `${sign}${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
 }
 
 // A playhead time: "4:05", "1:02:09".
@@ -125,14 +125,14 @@ function render(h) {
   const level = muted ? 0 : Math.max(0, Math.min(1, h.level));
   $("#thumb").style.width = `${Math.round(level * SPAN)}px`;
   document.body.className = key;
-  $("#pct").textContent = muted ? "Muted" : `${Math.round(level * 100)}%`;
+  $("#pct").textContent = muted ? t("hud.muted") : `${Math.round(level * 100)}%`;
 }
 
 // Ready every level's backdrop now, so the first slide never shows a blank pill.
 Object.keys(BANDS).forEach(backdropFor);
 
-window.__TAURI__?.event.listen("haffa://hud", (e) => render(e.payload));
-
 // Browser preview: hud.html?demo=volume&level=0.62[&muted]
 const q = new URLSearchParams(location.search);
-render({ kind: q.get("demo") || "volume", level: Number(q.get("level") ?? 0.5), muted: q.has("muted"), secs: Number(q.get("secs") ?? 0) });
+let last = { kind: q.get("demo") || "volume", level: Number(q.get("level") ?? 0.5), muted: q.has("muted"), secs: Number(q.get("secs") ?? 0) };
+followLanguage(() => render(last));
+window.__TAURI__?.event.listen("haffa://hud", (e) => render((last = e.payload)));

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Haffa</title>
+  <title data-i18n="app.name"></title>
   <link rel="stylesheet" href="styles.css" />
   <script type="module" src="vendor/liquid-glass.js"></script>
 </head>
@@ -15,8 +15,8 @@
     <!-- ================= MAIN ================= -->
     <section class="view" id="view-main">
       <header class="top">
-        <div class="word"><span class="logo"></span>Haffa</div>
-        <div class="chip" id="status" data-g><i></i><span>Ready</span></div>
+        <div class="word"><span class="logo"></span><span data-i18n="app.name"></span></div>
+        <div class="chip" id="status" data-g><i></i><span data-i18n="status.ready"></span></div>
       </header>
 
       <!-- Setup: until Accessibility is on and the first slide has happened. -->
@@ -24,35 +24,35 @@
         <div class="step" id="step-access">
           <div class="num">1</div>
           <div class="txt">
-            <b>Allow Accessibility</b>
-            <span>So Haffa can press the volume and brightness keys for you and hold the pointer still.</span>
-            <button class="pill-btn" data-action="access">Open System Settings</button>
+            <b data-i18n="guide.access.title"></b>
+            <span data-i18n="guide.access.text"></span>
+            <button class="pill-btn" data-action="access" data-i18n="guide.access.open"></button>
           </div>
         </div>
         <div class="step" id="step-slide">
           <div class="num">2</div>
           <div class="txt">
-            <b>Slide the right edge</b>
-            <span>One finger, along the very edge of the trackpad. Up is louder.</span>
+            <b data-i18n="guide.slide.title"></b>
+            <span data-i18n="guide.slide.text"></span>
           </div>
         </div>
       </div>
 
-      <div class="card guide notice" id="newer-settings" role="status" hidden><b>Changes won't be kept</b><span>Your settings were saved by a newer Haffa. To protect them, what you change here lasts only until Haffa quits.</span></div>
+      <div class="card guide notice" id="newer-settings" role="status" hidden><b data-i18n="newer.title"></b><span data-i18n="newer.text"></span></div>
 
       <!-- The trackpad, mirrored: one plate, and each of its four edges is a control. -->
       <div class="mirror" id="mirror" data-g>
         <div class="cap" id="cap-left"><div class="fill"></div><i class="finger"></i><span class="pct"></span><span class="glyph"></span></div>
         <div class="mid">
-          <div class="strip" id="strip-top" title="Top edge: slide for keyboard light">
+          <div class="strip" id="strip-top" data-i18n-title="mirror.top.title">
             <i class="corner l" data-corner="topLeft"></i>
             <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="2.5"/><path d="M7 11h.01M10 11h.01M13 11h.01M16 11h.01M8 14.5h8"/></svg>
-            <span>Key light</span>
+            <span data-i18n="tile.keyLight"></span>
             <i class="finger"></i>
             <i class="corner r" data-corner="topRight"></i>
           </div>
-          <div class="readout" id="readout"><b id="readout-value"></b><span id="readout-label">Slide an edge</span></div>
-          <div class="strip" id="strip-media" title="Bottom edge: drag to seek, tap for previous, play/pause, next">
+          <div class="readout" id="readout"><b id="readout-value"></b><span id="readout-label" data-i18n="readout.idle"></span></div>
+          <div class="strip" id="strip-media" data-i18n-title="mirror.bottom.title">
             <svg viewBox="0 0 24 24"><path d="M18 6v12M15 6 6 12l9 6z" fill="currentColor"/></svg>
             <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
             <svg viewBox="0 0 24 24"><path d="M6 6v12M9 6l9 6-9 6z" fill="currentColor"/></svg>
@@ -64,30 +64,30 @@
         <div class="cap" id="cap-right"><div class="fill"></div><i class="finger"></i><span class="pct"></span><span class="glyph"></span></div>
         <!-- Corner setup, right on the trackpad: each chip sits in the corner it sets. -->
         <div class="corner-edit" id="corner-edit" hidden>
-          <label class="cchip tl" data-at="topLeft"><small>Top left</small><b></b><select data-corner="topLeft" aria-label="Top left corner"></select></label>
-          <label class="cchip tr" data-at="topRight"><small>Top right</small><b></b><select data-corner="topRight" aria-label="Top right corner"></select></label>
-          <div class="ce-mid"><span>Double-tap a corner to run it</span><button class="ce-done" data-action="corners-done">Done</button></div>
-          <label class="cchip bl" data-at="bottomLeft"><small>Bottom left</small><b></b><select data-corner="bottomLeft" aria-label="Bottom left corner"></select></label>
-          <label class="cchip br" data-at="bottomRight"><small>Bottom right</small><b></b><select data-corner="bottomRight" aria-label="Bottom right corner"></select></label>
+          <label class="cchip tl" data-at="topLeft"><small data-i18n="corner.topLeft"></small><b></b><select data-corner="topLeft" data-i18n-aria-label="corner.topLeft.label"></select></label>
+          <label class="cchip tr" data-at="topRight"><small data-i18n="corner.topRight"></small><b></b><select data-corner="topRight" data-i18n-aria-label="corner.topRight.label"></select></label>
+          <div class="ce-mid"><span data-i18n="corner.setup"></span><button class="ce-done" data-action="corners-done" data-i18n="corner.done"></button></div>
+          <label class="cchip bl" data-at="bottomLeft"><small data-i18n="corner.bottomLeft"></small><b></b><select data-corner="bottomLeft" data-i18n-aria-label="corner.bottomLeft.label"></select></label>
+          <label class="cchip br" data-at="bottomRight"><small data-i18n="corner.bottomRight"></small><b></b><select data-corner="bottomRight" data-i18n-aria-label="corner.bottomRight.label"></select></label>
         </div>
       </div>
 
       <div class="tiles">
         <button class="tile" data-tile="haptic" data-g>
           <span class="disc"><svg viewBox="0 0 24 24"><path d="M5 9v6M9 6v12M15 6v12M19 9v6"/></svg></span>
-          <span class="tx"><b>Haptics</b><small id="haptic-label">Medium</small></span>
+          <span class="tx"><b data-i18n="tile.haptic"></b><small id="haptic-label" data-i18n="haptic.medium"></small></span>
         </button>
         <button class="tile" data-tile="quickMute" data-g>
           <span class="disc"><svg viewBox="0 0 24 24"><path d="M4 9V6.5A2.5 2.5 0 0 1 6.5 4H9M15 4h2.5A2.5 2.5 0 0 1 20 6.5V9M20 15v2.5a2.5 2.5 0 0 1-2.5 2.5H15M9 20H6.5A2.5 2.5 0 0 1 4 17.5V15"/></svg></span>
-          <span class="tx"><b>Corners</b><small id="corners-label">Double-tap</small></span>
+          <span class="tx"><b data-i18n="tile.corners"></b><small id="corners-label" data-i18n="tile.corners.idle"></small></span>
         </button>
         <button class="tile" data-tile="mediaStrip" data-g>
           <span class="disc"><svg viewBox="0 0 24 24"><path d="m4 6 7 6-7 6zM13 6l7 6-7 6z"/></svg></span>
-          <span class="tx"><b>Media</b><small>Bottom edge</small></span>
+          <span class="tx"><b data-i18n="tile.media"></b><small data-i18n="edge.bottom"></small></span>
         </button>
         <button class="tile" data-tile="topStrip" data-g>
           <span class="disc"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="2.5"/><path d="M8 14.5h8"/><path d="M12 2.5v2M7 3.5l1 1.5M17 3.5l-1 1.5"/></svg></span>
-          <span class="tx"><b>Key light</b><small>Top edge</small></span>
+          <span class="tx"><b data-i18n="tile.keyLight"></b><small data-i18n="edge.top"></small></span>
         </button>
       </div>
 
@@ -95,125 +95,131 @@
         <div class="cc-slider" data-g data-key="sensitivity" data-min="0.5" data-max="3" data-step="0.25">
           <div class="cc-fill"></div>
           <svg viewBox="0 0 24 24"><path d="M4 18c3-8 5-12 8-12s5 4 8 12"/></svg>
-          <b>Sensitivity</b><span class="cc-val"></span>
+          <b data-i18n="slider.sensitivity"></b><span class="cc-val"></span>
         </div>
         <div class="cc-slider" data-g data-key="edgeWidth" data-min="0.03" data-max="0.15" data-step="0.01">
           <div class="cc-fill"></div>
           <svg viewBox="0 0 24 24"><path d="M5 5v14M19 5v14M9 12h6"/></svg>
-          <b>Edge width</b><span class="cc-val"></span>
+          <b data-i18n="slider.edgeWidth"></b><span class="cc-val"></span>
         </div>
       </div>
 
       <footer class="foot">
-        <button class="round" data-g data-action="settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+        <button class="round" data-g data-action="settings" data-i18n-title="menu.settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
         <span class="spacer"></span>
-        <button class="round" data-g data-action="more" title="More"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="18" cy="12" r="1.2" fill="currentColor"/></svg></button>
-        <button class="round" data-g data-action="quit" title="Quit Haffa"><svg viewBox="0 0 24 24"><path d="M12 4v7"/><path d="M7 6.8a7 7 0 1 0 10 0"/></svg></button>
+        <button class="round" data-g data-action="more" data-i18n-title="menu.more"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="18" cy="12" r="1.2" fill="currentColor"/></svg></button>
+        <button class="round" data-g data-action="quit" data-i18n-title="menu.quit"><svg viewBox="0 0 24 24"><path d="M12 4v7"/><path d="M7 6.8a7 7 0 1 0 10 0"/></svg></button>
       </footer>
     </section>
 
     <!-- ================= SETTINGS ================= -->
     <section class="view" id="view-settings" hidden>
       <header class="top">
-        <button class="round back" data-g data-action="back" title="Back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
-        <div class="title">Settings</div>
-        <span class="ver" id="version">1.0</span>
+        <button class="round back" data-g data-action="back" data-i18n-title="common.back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="title" data-i18n="menu.settings"></div>
+        <span class="ver" id="version"></span>
       </header>
       <div class="scroll" id="settings-scroll">
 
-      <h6>Edges</h6>
+      <h6 data-i18n="edges.heading"></h6>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Swap sides</b><span id="swap-desc">Brightness left, volume right</span></div><input type="checkbox" class="switch" data-key="swapSides" /></label>
-        <div class="item"><div class="txt"><b>Active area</b><span>Where a slide may start</span></div>
+        <label class="item"><div class="txt"><b data-i18n="edges.swap"></b><span id="swap-desc" data-i18n="edges.swap.off"></span></div><input type="checkbox" class="switch" data-key="swapSides" /></label>
+        <div class="item"><div class="txt"><b data-i18n="edges.area"></b><span data-i18n="edges.area.text"></span></div>
           <label class="select"><select data-key="activeArea">
-            <option value="anywhere">Whole edge</option><option value="threequarters">Bottom ¾</option>
-            <option value="half">Bottom half</option><option value="quarter">Bottom quarter</option>
+            <option value="anywhere" data-i18n="edges.area.anywhere"></option><option value="threequarters" data-i18n="edges.area.threequarters"></option>
+            <option value="half" data-i18n="edges.area.half"></option><option value="quarter" data-i18n="edges.area.quarter"></option>
           </select></label></div>
-        <label class="item"><div class="txt"><b>Only with Fn or ⌥</b><span>Slides need a held modifier</span></div><input type="checkbox" class="switch" data-key="requireModifier" /></label>
+        <label class="item"><div class="txt"><b data-i18n="edges.modifier"></b><span data-i18n="edges.modifier.text"></span></div><input type="checkbox" class="switch" data-key="requireModifier" /></label>
       </div>
 
-      <h6>Custom actions</h6>
+      <h6 data-i18n="actions.heading"></h6>
       <div class="card list">
         <div id="action-list"></div>
-        <div class="item" id="no-actions"><div class="txt"><span>Make your own actions for the corners: run a Shortcut, open an app or address, or press a key combo</span></div></div>
-        <div class="item links"><button data-action="action-new">New action</button><button data-action="actions-import">Import</button><button data-action="actions-export" id="export-btn" title="Your actions and app profiles">Export</button></div>
+        <div class="item" id="no-actions"><div class="txt"><span data-i18n="actions.empty"></span></div></div>
+        <div class="item links"><button data-action="action-new" data-i18n="actions.new"></button><button data-action="actions-import" data-i18n="actions.import"></button><button data-action="actions-export" id="export-btn" data-i18n-title="actions.export.title" data-i18n="actions.export"></button></div>
       </div>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Allow shell commands</b><span>Lets your actions run commands on this Mac. Off is safer</span></div><input type="checkbox" class="switch" id="allow-shell" /></label>
+        <label class="item"><div class="txt"><b data-i18n="shell.allow"></b><span data-i18n="shell.allow.text"></span></div><input type="checkbox" class="switch" id="allow-shell" /></label>
         <div class="item warnbox" id="shell-confirm" role="alert" hidden>
-          <div class="txt"><b>Turn on shell commands?</b><span>A command can do anything you can: read, change or delete your files, or send them somewhere. A double-tap runs it with no further question. Only add commands you understand.</span>
-            <div class="links"><button data-action="shell-cancel">Keep off</button><button data-action="shell-on" class="danger">Turn on</button></div></div>
+          <div class="txt"><b data-i18n="shell.confirm"></b><span data-i18n="shell.confirm.text"></span>
+            <div class="links"><button data-action="shell-cancel" data-i18n="shell.confirm.no"></button><button data-action="shell-on" class="danger" data-i18n="shell.confirm.yes"></button></div></div>
         </div>
       </div>
 
-      <h6>App profiles</h6>
+      <h6 data-i18n="profiles.heading"></h6>
       <div class="card list">
         <div id="profile-list"></div>
-        <div class="item" id="no-profiles"><div class="txt"><span>Give an app its own corners, or switch gestures off in it. Every other app uses your everyday settings</span></div></div>
-        <div class="item links"><button data-action="profile-new">Add an app</button></div>
+        <div class="item" id="no-profiles"><div class="txt"><span data-i18n="profiles.empty"></span></div></div>
+        <div class="item links"><button data-action="profile-new" data-i18n="profiles.add"></button></div>
       </div>
 
-      <h6>While sliding</h6>
+      <h6 data-i18n="sliding.heading"></h6>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Hold the pointer</b><span>It stays put and hidden</span></div><input type="checkbox" class="switch" data-key="freezeCursor" /></label>
-        <label class="item"><div class="txt"><b>Fine control</b><span>Hold ⇧⌥ for quarter steps</span></div><input type="checkbox" class="switch" data-key="fineControl" /></label>
-        <label class="item"><div class="txt"><b>Precise sliding</b><span>Always quarter steps</span></div><input type="checkbox" class="switch" data-key="preciseSliding" /></label>
+        <label class="item"><div class="txt"><b data-i18n="sliding.freeze"></b><span data-i18n="sliding.freeze.text"></span></div><input type="checkbox" class="switch" data-key="freezeCursor" /></label>
+        <label class="item"><div class="txt"><b data-i18n="sliding.fine"></b><span data-i18n="sliding.fine.text"></span></div><input type="checkbox" class="switch" data-key="fineControl" /></label>
+        <label class="item"><div class="txt"><b data-i18n="sliding.precise"></b><span data-i18n="sliding.precise.text"></span></div><input type="checkbox" class="switch" data-key="preciseSliding" /></label>
       </div>
 
-      <h6>Levels</h6>
+      <h6 data-i18n="levels.heading"></h6>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Show the percentage</b><span>Haffa's glass HUD instead of macOS's</span></div><input type="checkbox" class="switch" data-key="levelHud" /></label>
-        <label class="item"><div class="txt"><b>Monitor brightness</b><span>Sets an external monitor's brightness directly (DDC/CI) when the pointer is on it</span></div><input type="checkbox" class="switch" data-key="monitorBrightness" /></label>
+        <label class="item"><div class="txt"><b data-i18n="levels.hud"></b><span data-i18n="levels.hud.text"></span></div><input type="checkbox" class="switch" data-key="levelHud" /></label>
+        <label class="item"><div class="txt"><b data-i18n="levels.monitor"></b><span data-i18n="levels.monitor.text"></span></div><input type="checkbox" class="switch" data-key="monitorBrightness" /></label>
       </div>
 
-      <h6>Media strip</h6>
+      <h6 data-i18n="media.heading"></h6>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Slide to seek</b><span>Drag the bottom edge to move through a video or song. Tap its left, middle or right for previous, play/pause, next. Off: swipe for the next song</span></div><input type="checkbox" class="switch" data-key="bottomSeek" /></label>
-        <label class="item"><div class="txt"><b>Reverse direction</b><span>Left goes forward on the bottom edge</span></div><input type="checkbox" class="switch" data-key="reverseSwipe" /></label>
-        <label class="item"><div class="txt"><b>Double-tap to play/pause</b><span>The middle of the bottom edge needs two taps, so a stray tap never starts or stops anything</span></div><input type="checkbox" class="switch" data-key="tapToPlay" /></label>
+        <label class="item"><div class="txt"><b data-i18n="media.seek"></b><span data-i18n="media.seek.text"></span></div><input type="checkbox" class="switch" data-key="bottomSeek" /></label>
+        <label class="item"><div class="txt"><b data-i18n="media.reverse"></b><span data-i18n="media.reverse.text"></span></div><input type="checkbox" class="switch" data-key="reverseSwipe" /></label>
+        <label class="item"><div class="txt"><b data-i18n="media.doubleTap"></b><span data-i18n="media.doubleTap.text"></span></div><input type="checkbox" class="switch" data-key="tapToPlay" /></label>
       </div>
 
-      <h6>Window gestures</h6>
+      <h6 data-i18n="windows.heading"></h6>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Top of a window</b><span>Point at the top strip of any window, then swipe with two fingers, like scrolling</span></div><input type="checkbox" class="switch" data-key="windowGestures" /></label>
+        <label class="item"><div class="txt"><b data-i18n="windows.top"></b><span data-i18n="windows.top.text"></span></div><input type="checkbox" class="switch" data-key="windowGestures" /></label>
         <div class="item cheats" id="cheats-title">
-          <span><i>↑</i>Fill screen</span><span><i>← →</i>Half</span>
-          <span><i>↖ ↘</i>Quarter</span><span><i>↓</i>Back or minimize</span>
-          <p class="hint">A preview shows where it goes. Lift to place it, slide back to cancel.</p>
+          <span><i>↑</i><span data-i18n="windows.fill"></span></span><span><i>← →</i><span data-i18n="windows.half"></span></span>
+          <span><i>↖ ↘</i><span data-i18n="windows.quarter"></span></span><span><i>↓</i><span data-i18n="windows.backOrMinimize"></span></span>
+          <p class="hint" data-i18n="windows.hint"></p>
         </div>
       </div>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Dock</b><span>Point at an app in the Dock, then swipe with two fingers</span></div><input type="checkbox" class="switch" data-key="dockGestures" /></label>
+        <label class="item"><div class="txt"><b data-i18n="windows.dock"></b><span data-i18n="windows.dock.text"></span></div><input type="checkbox" class="switch" data-key="dockGestures" /></label>
         <div class="item cheats" id="cheats-dock">
-          <span><i>↑</i>Show windows</span><span><i>↓</i>Hide app</span>
-          <span><i>← →</i>Next window</span>
+          <span><i>↑</i><span data-i18n="windows.dock.show"></span></span><span><i>↓</i><span data-i18n="windows.dock.hide"></span></span>
+          <span><i>← →</i><span data-i18n="windows.dock.next"></span></span>
         </div>
       </div>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Drag dividers</b><span>Windows side by side resize together</span></div><input type="checkbox" class="switch" data-key="dragDividers" /></label>
-        <label class="item"><div class="txt"><b>Keyboard</b><span>⌃⌥ with arrows, U I J K, D F G, E T, C</span></div><input type="checkbox" class="switch" data-key="windowKeys" /></label>
+        <label class="item"><div class="txt"><b data-i18n="windows.dividers"></b><span data-i18n="windows.dividers.text"></span></div><input type="checkbox" class="switch" data-key="dragDividers" /></label>
+        <label class="item"><div class="txt"><b data-i18n="windows.keys"></b><span data-i18n="windows.keys.text"></span></div><input type="checkbox" class="switch" data-key="windowKeys" /></label>
       </div>
 
-      <h6>Gesture lab</h6>
+      <h6 data-i18n="lab.title"></h6>
       <div class="card list">
-        <div class="item"><div class="txt"><b>See your touches live</b><span>The zones, your fingers, and what Haffa makes of them</span></div><button class="small-btn" data-action="lab">Open</button></div>
+        <div class="item"><div class="txt"><b data-i18n="lab.open"></b><span data-i18n="lab.open.text"></span></div><button class="small-btn" data-action="lab" data-i18n="common.open"></button></div>
       </div>
 
-      <h6>General</h6>
+      <h6 data-i18n="general.heading"></h6>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Magic Mouse</b><span>Slide along the mouse's sides</span></div><input type="checkbox" class="switch" data-key="magicMouse" /></label>
-        <div class="item"><div class="txt"><b>Glass backdrop</b><span>What the glass bends</span></div>
-          <div class="seg" data-key="backdrop"><button data-value="ribbons">Haffa</button><button data-value="wallpaper">Wallpaper</button></div></div>
-        <div class="item"><div class="txt"><b>Appearance</b></div>
-          <div class="seg" data-key="appearance"><button data-value="light">Light</button><button data-value="dark">Dark</button></div></div>
-        <label class="item"><div class="txt"><b>Open at login</b></div><input type="checkbox" class="switch" data-key="openAtLogin" /></label>
+        <div class="item"><div class="txt"><b data-i18n="general.language"></b></div>
+          <label class="select"><select data-key="language" data-i18n-aria-label="general.language">
+            <option value="system" data-i18n="general.language.system"></option>
+            <!-- A language is always named in itself, so anyone can find their own. -->
+            <option value="en" lang="en">English</option><option value="ar" lang="ar">العربية</option>
+          </select></label></div>
+        <label class="item"><div class="txt"><b data-i18n="general.magicMouse"></b><span data-i18n="general.magicMouse.text"></span></div><input type="checkbox" class="switch" data-key="magicMouse" /></label>
+        <div class="item"><div class="txt"><b data-i18n="general.backdrop"></b><span data-i18n="general.backdrop.text"></span></div>
+          <div class="seg" data-key="backdrop"><button data-value="ribbons" data-i18n="general.backdrop.haffa"></button><button data-value="wallpaper" data-i18n="general.backdrop.wallpaper"></button></div></div>
+        <div class="item"><div class="txt"><b data-i18n="general.appearance"></b></div>
+          <div class="seg" data-key="appearance"><button data-value="light" data-i18n="general.appearance.light"></button><button data-value="dark" data-i18n="general.appearance.dark"></button></div></div>
+        <label class="item"><div class="txt"><b data-i18n="general.login"></b></div><input type="checkbox" class="switch" data-key="openAtLogin" /></label>
       </div>
 
-      <h6>About</h6>
+      <h6 data-i18n="about.heading"></h6>
       <div class="card list" id="about">
-        <div class="item"><div class="txt"><b>Haffa</b><span>Copyright © 2026 Mujtahid Tech. Based on Brink by MuhammadaliMS.</span>
-          <span>Free software under the GNU General Public License v3. It comes with absolutely no warranty. Haffa makes no network requests.</span></div></div>
-        <div class="item links"><button data-action="license">License (GPL-3.0)</button><button data-action="source">Source code</button></div>
+        <div class="item"><div class="txt"><b data-i18n="app.name"></b><span data-i18n="about.copyright"></span>
+          <span data-i18n="about.warranty"></span></div></div>
+        <div class="item links"><button data-action="license" data-i18n="about.license"></button><button data-action="source" data-i18n="about.source"></button></div>
       </div>
       </div>
     </section>
@@ -221,91 +227,91 @@
     <!-- ================= CUSTOM ACTION EDITOR ================= -->
     <section class="view" id="view-editor" hidden>
       <header class="top">
-        <button class="round back" data-g data-action="action-cancel" title="Back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
-        <div class="title" id="editor-title">New action</div>
+        <button class="round back" data-g data-action="action-cancel" data-i18n-title="common.back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="title" id="editor-title" data-i18n="editor.new"></div>
       </header>
       <div class="card list form">
-        <div class="field"><label for="f-name">Name</label><input id="f-name" type="text" maxlength="60" autocomplete="off" spellcheck="false" />
+        <div class="field"><label for="f-name" data-i18n="editor.name"></label><input id="f-name" type="text" maxlength="60" autocomplete="off" spellcheck="false" />
           <p class="error" data-error="name" role="alert" hidden></p></div>
-        <div class="field"><label for="f-type">What it does</label><div class="select wide"><select id="f-type"></select></div></div>
-        <div class="field" data-for="shortcut"><label for="f-shortcut">Shortcut's name</label><input id="f-shortcut" type="text" list="shortcut-names" autocomplete="off" spellcheck="false" />
+        <div class="field"><label for="f-type" data-i18n="editor.type"></label><div class="select wide"><select id="f-type"></select></div></div>
+        <div class="field" data-for="shortcut"><label for="f-shortcut" data-i18n="editor.shortcut"></label><input id="f-shortcut" type="text" list="shortcut-names" autocomplete="off" spellcheck="false" />
           <datalist id="shortcut-names"></datalist>
           <p class="error" data-error="shortcut" role="alert" hidden></p>
-          <p class="warning" id="shortcut-warning" hidden>No Shortcut has this name right now. You can still save it.</p></div>
-        <div class="field" data-for="app"><label for="f-app">App's name or full path</label><input id="f-app" type="text" placeholder="Safari" autocomplete="off" spellcheck="false" />
+          <p class="warning" id="shortcut-warning" hidden data-i18n="editor.shortcut.missing"></p></div>
+        <div class="field" data-for="app"><label for="f-app" data-i18n="editor.app"></label><input id="f-app" type="text" placeholder="Safari" autocomplete="off" spellcheck="false" />
           <p class="error" data-error="app" role="alert" hidden></p></div>
-        <div class="field" data-for="url"><label for="f-url">Address</label><input id="f-url" type="text" placeholder="https://example.com" autocomplete="off" spellcheck="false" />
+        <div class="field" data-for="url"><label for="f-url" data-i18n="editor.url"></label><input id="f-url" type="text" placeholder="https://example.com" autocomplete="off" spellcheck="false" />
           <p class="error" data-error="url" role="alert" hidden></p></div>
-        <div class="field" data-for="keys"><label for="record-btn">Keys</label>
-          <div class="combo"><button data-mod="control" aria-label="Control">⌃</button><button data-mod="option" aria-label="Option">⌥</button><button data-mod="shift" aria-label="Shift">⇧</button><button data-mod="command" aria-label="Command">⌘</button><button id="record-btn" data-action="action-record">Record keys</button></div>
+        <div class="field" data-for="keys"><label for="record-btn" data-i18n="editor.keys"></label>
+          <div class="combo"><button data-mod="control" data-i18n-aria-label="key.control">⌃</button><button data-mod="option" data-i18n-aria-label="key.option">⌥</button><button data-mod="shift" data-i18n-aria-label="key.shift">⇧</button><button data-mod="command" data-i18n-aria-label="key.command">⌘</button><button id="record-btn" data-action="action-record" data-i18n="editor.keys.record"></button></div>
           <p class="error" data-error="key" role="alert" hidden></p>
-          <p class="hint">macOS keeps some combos, like ⌘Tab, to itself. For those, record the key alone and click its modifiers.</p></div>
-        <div class="field" data-for="shell"><label for="f-command">Command (zsh)</label><textarea id="f-command" rows="4" autocomplete="off" spellcheck="false"></textarea>
+          <p class="hint" data-i18n="editor.keys.hint"></p></div>
+        <div class="field" data-for="shell"><label for="f-command" data-i18n="editor.command"></label><textarea id="f-command" rows="4" autocomplete="off" spellcheck="false"></textarea>
           <p class="error" data-error="command" role="alert" hidden></p>
-          <p class="warning">This runs with your full access, on every double-tap. Haffa stops it after 60 seconds.</p></div>
+          <p class="warning" data-i18n="editor.command.warning"></p></div>
       </div>
-      <div class="links buttons"><button data-action="action-delete" id="delete-btn" class="danger">Delete</button><button data-action="action-save" class="primary">Save</button></div>
+      <div class="links buttons"><button data-action="action-delete" id="delete-btn" class="danger" data-i18n="common.delete"></button><button data-action="action-save" class="primary" data-i18n="common.save"></button></div>
     </section>
 
     <!-- ================= APP PROFILE EDITOR ================= -->
     <section class="view" id="view-profile" hidden>
       <header class="top">
-        <button class="round back" data-g data-action="profile-cancel" title="Back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
-        <div class="title cut" id="profile-title">New app profile</div>
+        <button class="round back" data-g data-action="profile-cancel" data-i18n-title="common.back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="title cut" id="profile-title" data-i18n="profiles.new"></div>
       </header>
       <div class="scroll">
       <div class="card list form">
-        <div class="field"><label for="p-app">App</label><div class="select wide"><select id="p-app"></select></div></div>
-        <div class="field"><label for="p-bundle">Bundle ID</label><input id="p-bundle" type="text" maxlength="155" placeholder="com.apple.Safari" autocomplete="off" spellcheck="false" />
+        <div class="field"><label for="p-app" data-i18n="profiles.app"></label><div class="select wide"><select id="p-app"></select></div></div>
+        <div class="field"><label for="p-bundle" data-i18n="profiles.bundleId"></label><input id="p-bundle" type="text" maxlength="155" placeholder="com.apple.Safari" autocomplete="off" spellcheck="false" />
           <p class="error" id="p-error" role="alert" hidden></p></div>
       </div>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Gestures in this app</b><span>Off: the trackpad is all the app's</span></div><input type="checkbox" class="switch" id="p-enabled" /></label>
+        <label class="item"><div class="txt"><b data-i18n="profiles.enabled"></b><span data-i18n="profiles.enabled.text"></span></div><input type="checkbox" class="switch" id="p-enabled" /></label>
       </div>
       <div id="p-details">
-      <h6>Corners</h6>
+      <h6 data-i18n="tile.corners"></h6>
       <div class="card list">
-        <div class="item"><div class="txt"><b>Top left</b></div><label class="select"><select data-pcorner="topLeft" aria-label="Top left corner"></select></label></div>
-        <div class="item"><div class="txt"><b>Top right</b></div><label class="select"><select data-pcorner="topRight" aria-label="Top right corner"></select></label></div>
-        <div class="item"><div class="txt"><b>Bottom left</b></div><label class="select"><select data-pcorner="bottomLeft" aria-label="Bottom left corner"></select></label></div>
-        <div class="item"><div class="txt"><b>Bottom right</b></div><label class="select"><select data-pcorner="bottomRight" aria-label="Bottom right corner"></select></label></div>
+        <div class="item"><div class="txt"><b data-i18n="corner.topLeft"></b></div><label class="select"><select data-pcorner="topLeft" data-i18n-aria-label="corner.topLeft.label"></select></label></div>
+        <div class="item"><div class="txt"><b data-i18n="corner.topRight"></b></div><label class="select"><select data-pcorner="topRight" data-i18n-aria-label="corner.topRight.label"></select></label></div>
+        <div class="item"><div class="txt"><b data-i18n="corner.bottomLeft"></b></div><label class="select"><select data-pcorner="bottomLeft" data-i18n-aria-label="corner.bottomLeft.label"></select></label></div>
+        <div class="item"><div class="txt"><b data-i18n="corner.bottomRight"></b></div><label class="select"><select data-pcorner="bottomRight" data-i18n-aria-label="corner.bottomRight.label"></select></label></div>
       </div>
-      <h6>Gestures</h6>
+      <h6 data-i18n="profiles.gestures"></h6>
       <div class="card list">
-        <div class="item"><div class="txt"><b>Media</b><span>Bottom edge</span></div><label class="select"><select data-pgesture="mediaStrip" aria-label="Media"></select></label></div>
-        <div class="item"><div class="txt"><b>Key light</b><span>Top edge</span></div><label class="select"><select data-pgesture="topStrip" aria-label="Key light"></select></label></div>
-        <div class="item"><div class="txt"><b>Top of a window</b><span>Two-finger swipes</span></div><label class="select"><select data-pgesture="windowGestures" aria-label="Top of a window"></select></label></div>
-        <div class="item"><div class="txt"><b>Dock</b><span>Two-finger swipes</span></div><label class="select"><select data-pgesture="dockGestures" aria-label="Dock"></select></label></div>
+        <div class="item"><div class="txt"><b data-i18n="tile.media"></b><span data-i18n="edge.bottom"></span></div><label class="select"><select data-pgesture="mediaStrip" data-i18n-aria-label="tile.media"></select></label></div>
+        <div class="item"><div class="txt"><b data-i18n="tile.keyLight"></b><span data-i18n="edge.top"></span></div><label class="select"><select data-pgesture="topStrip" data-i18n-aria-label="tile.keyLight"></select></label></div>
+        <div class="item"><div class="txt"><b data-i18n="windows.top"></b><span data-i18n="profiles.twoFingers"></span></div><label class="select"><select data-pgesture="windowGestures" data-i18n-aria-label="windows.top"></select></label></div>
+        <div class="item"><div class="txt"><b data-i18n="windows.dock"></b><span data-i18n="profiles.twoFingers"></span></div><label class="select"><select data-pgesture="dockGestures" data-i18n-aria-label="windows.dock"></select></label></div>
       </div>
       </div>
-      <div class="links buttons"><button data-action="profile-delete" id="profile-delete" class="danger">Delete</button><button data-action="profile-save" class="primary">Save</button></div>
+      <div class="links buttons"><button data-action="profile-delete" id="profile-delete" class="danger" data-i18n="common.delete"></button><button data-action="profile-save" class="primary" data-i18n="common.save"></button></div>
       </div>
     </section>
 
     <!-- ================= GESTURE LAB ================= -->
     <section class="view" id="view-lab" hidden>
       <header class="top">
-        <button class="round back" data-g data-action="lab-back" title="Back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
-        <div class="title">Gesture lab</div>
+        <button class="round back" data-g data-action="lab-back" data-i18n-title="common.back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="title" data-i18n="lab.title"></div>
       </header>
       <div class="card list">
-        <label class="item"><div class="txt"><b>Show live touches</b><span>Only while this page is open. Nothing is recorded or sent anywhere</span></div><input type="checkbox" class="switch" id="lab-on" /></label>
+        <label class="item"><div class="txt"><b data-i18n="lab.show"></b><span data-i18n="lab.show.text"></span></div><input type="checkbox" class="switch" id="lab-on" /></label>
       </div>
       <div class="card list lab" id="lab-live" hidden>
-        <svg id="lab-pad" viewBox="0 0 296 186" role="img" aria-label="Your trackpad, with its gesture zones and your fingers"><rect class="plate" x="0.5" y="0.5" width="295" height="185" rx="10"/><g id="lab-zones"></g><g id="lab-touches"></g></svg>
+        <svg id="lab-pad" viewBox="0 0 296 186" role="img" data-i18n-aria-label="lab.pad.label"><rect class="plate" x="0.5" y="0.5" width="295" height="185" rx="10"/><g id="lab-zones"></g><g id="lab-touches"></g></svg>
         <div id="lab-phases"></div>
         <p id="lab-help"></p>
         <p id="lab-fingers"></p>
-        <ol id="lab-log" aria-label="Latest changes"></ol>
+        <ol id="lab-log" data-i18n-aria-label="lab.log.label"></ol>
       </div>
-      <p class="lab-note" id="lab-off">Switch it on, then touch the trackpad. Gestures keep working while you watch. It shows trackpads only, not the Magic Mouse.</p>
+      <p class="lab-note" id="lab-off" data-i18n="lab.off"></p>
     </section>
 
     <!-- ================= EXPORT / IMPORT ================= -->
     <section class="view" id="view-share" hidden>
       <header class="top">
-        <button class="round back" data-g data-action="share-back" title="Back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
-        <div class="title" id="share-title">Export actions</div>
+        <button class="round back" data-g data-action="share-back" data-i18n-title="common.back"><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg></button>
+        <div class="title" id="share-title"></div>
       </header>
       <div class="scroll">
       <div class="card list form">
@@ -313,18 +319,21 @@
           <p class="error" id="share-error" role="alert" hidden></p>
           <div id="share-result"></div></div>
       </div>
-      <div class="links buttons"><button data-action="share-copy" id="copy-btn" class="primary">Copy</button><button data-action="share-import" id="import-btn" class="primary">Import</button></div>
+      <div class="links buttons"><button data-action="share-copy" id="copy-btn" class="primary" data-i18n="share.copy"></button><button data-action="share-import" id="import-btn" class="primary" data-i18n="share.import"></button></div>
       </div>
     </section>
 
     <div class="menu" id="menu" hidden>
-      <button data-action="enabled" id="menu-enabled">Pause Haffa</button>
+      <button data-action="enabled" id="menu-enabled" data-i18n="menu.pause"></button>
       <hr />
-      <button data-action="quit">Quit Haffa</button>
+      <button data-action="quit" data-i18n="menu.quit"></button>
     </div>
     <div class="toast" id="toast" hidden></div>
     <i class="rim" aria-hidden="true"></i>
   </liquid-glass>
+  <script src="i18n/en.js"></script>
+  <script src="i18n/ar.js"></script>
+  <script src="i18n/i18n.js"></script>
   <script src="actions.js"></script>
   <script src="profiles.js"></script>
   <script src="lab.js"></script>

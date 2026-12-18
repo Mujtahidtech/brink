@@ -1,17 +1,17 @@
 // Per-app profiles in the panel: the list in Settings and the editor. Loaded before app.js;
 // nothing runs at load. App names only ever reach the page as text, never as HTML.
 
-const PROFILE_GESTURES = { mediaStrip: "Media (bottom edge)", topStrip: "Key light (top edge)", windowGestures: "Top of a window", dockGestures: "Dock" };
+const PROFILE_GESTURES = { mediaStrip: "tile.media", topStrip: "tile.keyLight", windowGestures: "windows.top", dockGestures: "windows.dock" };
 const SAME = "same"; // follows the settings used everywhere else
 
 let editingProfile = null; // { id: the profile's bundle ID, or null for a new one, name }
 let knownApps = [];
 
 function describeProfile(s, p) {
-  if (!p.enabled) return "Gestures off";
-  const corners = Object.keys(CORNER_NAMES).filter((k) => p.corners[k] != null).map((k) => `${CORNER_NAMES[k]}: ${actionName(s, p.corners[k])}`);
-  const gestures = Object.keys(PROFILE_GESTURES).filter((k) => p[k] != null).map((k) => `${PROFILE_GESTURES[k].replace(/ \(.*/, "")} ${p[k] ? "on" : "off"}`);
-  return [...corners, ...gestures].join(", ") || "Same as everywhere";
+  if (!p.enabled) return t("profiles.gesturesOff");
+  const corners = CORNERS.filter((k) => p.corners[k] != null).map((k) => t("corner.assigned", { corner: cornerName(k), action: actionName(s, p.corners[k]) }));
+  const gestures = Object.keys(PROFILE_GESTURES).filter((k) => p[k] != null).map((k) => t(p[k] ? "profiles.gestureOn" : "profiles.gestureOff", { gesture: t(PROFILE_GESTURES[k]) }));
+  return [...corners, ...gestures].join(t("profiles.separator")) || t("profiles.sameEverywhere");
 }
 
 function renderProfiles(s) {
@@ -19,11 +19,11 @@ function renderProfiles(s) {
   const inForce = state.profile?.bundleId;
   $("#profile-list").replaceChildren(
     ...all.map((p) => {
-      const edit = make("button", { className: "small-btn", textContent: "Edit" });
-      edit.setAttribute("aria-label", `Edit the profile for ${p.name}`);
+      const edit = make("button", { className: "small-btn", textContent: t("common.edit") });
+      edit.setAttribute("aria-label", t("profiles.edit.label", { app: p.name }));
       edit.addEventListener("click", () => openProfile(p));
       const name = make("b", { className: "cut", textContent: p.name });
-      if (p.bundleId === inForce) name.append(make("em", { className: "tag", textContent: "In use" }));
+      if (p.bundleId === inForce) name.append(make("em", { className: "tag", textContent: t("profiles.inUse") }));
       return make("div", { className: "item" }, make("div", { className: "txt" }, name, make("span", { className: "cut", textContent: describeProfile(s, p) })), edit);
     }),
   );
@@ -39,15 +39,15 @@ function option(value, textContent) {
 function openProfile(p = null) {
   const s = state.settings;
   editingProfile = { id: p?.bundleId ?? null, name: p?.name || "" };
-  $("#profile-title").textContent = p ? p.name : "New app profile";
+  $("#profile-title").textContent = p ? p.name : t("profiles.new");
   $("#p-bundle").value = p?.bundleId || "";
   $("#p-enabled").checked = p ? p.enabled : true;
   for (const el of $$("select[data-pcorner]")) {
     const k = el.dataset.pcorner;
     el.replaceChildren(
-      option(SAME, `Same (${actionName(s, cornerAt(s, k))})`),
-      make("optgroup", { label: "Built in" }, ...Object.entries(CORNER_ACTIONS).map(([v, label]) => option(v, label))),
-      make("optgroup", { label: "Your actions" }, ...(s.customActions || []).map((a) => option(`custom:${a.id}`, actionName(s, `custom:${a.id}`)))),
+      option(SAME, t("profiles.same", { value: actionName(s, cornerAt(s, k)) })),
+      make("optgroup", { label: t("actions.group.builtIn") }, ...CORNER_ACTIONS.map((v) => option(v, builtInName(v)))),
+      make("optgroup", { label: t("actions.group.own") }, ...(s.customActions || []).map((a) => option(`custom:${a.id}`, actionName(s, `custom:${a.id}`)))),
     );
     const value = p?.corners[k] ?? SAME;
     if (![...el.options].some((o) => o.value === value)) el.append(option(value, actionName(s, value)));
@@ -55,7 +55,7 @@ function openProfile(p = null) {
   }
   for (const el of $$("select[data-pgesture]")) {
     const k = el.dataset.pgesture;
-    el.replaceChildren(option(SAME, `Same (${s[k] ? "on" : "off"})`), option("true", "On"), option("false", "Off"));
+    el.replaceChildren(option(SAME, t("profiles.same", { value: t(s[k] ? "common.on" : "common.off") })), option("true", t("common.on")), option("false", t("common.off")));
     el.value = p?.[k] == null ? SAME : String(p[k]);
   }
   $("#profile-delete").hidden = !p;
@@ -78,7 +78,7 @@ function renderApps() {
   if (editingProfile?.id) taken.delete(editingProfile.id.toLowerCase());
   const free = knownApps.filter((a) => !taken.has(a.bundleId.toLowerCase()));
   const group = (label, running) => make("optgroup", { label }, ...free.filter((a) => a.running === running).map((a) => option(a.bundleId, a.name)));
-  $("#p-app").replaceChildren(option("", "Other (enter its bundle ID)"), group("Running", true), group("Installed", false));
+  $("#p-app").replaceChildren(option("", t("profiles.app.other")), group(t("profiles.app.running"), true), group(t("profiles.app.installed"), false));
   matchApp();
 }
 
@@ -96,7 +96,7 @@ function renderProfileEditor() {
 
 function showProfileProblems(problems) {
   // The panel has one field for both: the name comes from the app.
-  $("#p-error").textContent = problems[0]?.message || "";
+  $("#p-error").textContent = problems.length ? problemText(problems[0].code) : "";
   $("#p-error").hidden = !problems.length;
 }
 
@@ -110,7 +110,7 @@ async function saveProfile() {
     state.settings = await api.invoke("save_profile", { editing: editingProfile.id, profile });
     closeProfile();
   } catch (problems) {
-    showProfileProblems(Array.isArray(problems) ? problems : [{ message: String(problems) }]);
+    showProfileProblems(Array.isArray(problems) ? problems : [{ code: String(problems) }]);
     fit();
   }
 }
@@ -118,14 +118,14 @@ async function saveProfile() {
 function resetProfileDelete() {
   clearTimeout(resetProfileDelete.timer);
   delete $("#profile-delete").dataset.sure;
-  $("#profile-delete").textContent = "Delete";
+  $("#profile-delete").textContent = t("common.delete");
 }
 
 async function deleteProfile() {
   const btn = $("#profile-delete");
   if (!btn.dataset.sure) {
     btn.dataset.sure = "1";
-    btn.textContent = "Really delete?";
+    btn.textContent = t("common.reallyDelete");
     resetProfileDelete.timer = setTimeout(resetProfileDelete, 4000);
     return;
   }
@@ -168,9 +168,9 @@ function mockProfiles(cmd, args, s) {
     case "save_profile": {
       const p = { ...args.profile, bundleId: args.profile.bundleId.trim() };
       p.name ||= p.bundleId;
-      if (!/^[\w.-]+$/.test(p.bundleId)) throw [{ field: "bundleId", message: p.bundleId ? "Enter a bundle ID, like com.apple.Safari" : "Pick an app or enter its bundle ID" }];
+      if (!/^[\w.-]+$/.test(p.bundleId)) throw [{ field: "bundleId", code: p.bundleId ? "bundleInvalid" : "bundleEmpty" }];
       const at = args.editing ? s.profiles.findIndex(is(args.editing)) : -1;
-      if (s.profiles.some((x, i) => i !== at && is(p.bundleId)(x))) throw [{ field: "bundleId", message: "This app already has a profile" }];
+      if (s.profiles.some((x, i) => i !== at && is(p.bundleId)(x))) throw [{ field: "bundleId", code: "profileExists" }];
       s.profiles = at < 0 ? [...s.profiles, p] : s.profiles.map((x, i) => (i === at ? p : x));
       return s;
     }

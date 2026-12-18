@@ -1,6 +1,7 @@
 mod custom;
 mod engine;
 mod lab;
+mod lang;
 #[cfg(target_os = "macos")]
 mod mac;
 mod profiles;
@@ -193,6 +194,8 @@ struct AppState {
     profile: Option<InForce>,
     levels: Levels,
     trusted: bool,
+    /// The language to show: "en" or "ar".
+    language: &'static str,
     version: String,
     /// The settings file belongs to a newer Haffa, so changes aren't saved.
     newer_settings: bool,
@@ -203,12 +206,19 @@ fn get_state(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>) -> AppState 
     let settings = shared.settings.read().clone();
     AppState {
         newer_settings: settings.is_newer(),
+        language: settings.language.current(),
         settings,
         profile: shared.active().profile.clone(),
         levels: levels(),
         trusted: trusted(),
         version: app.package_info().version.to_string(),
     }
+}
+
+/// The language to show, for the window preview and the HUD. Changes come as `haffa://language`.
+#[tauri::command]
+fn get_language(shared: tauri::State<'_, Arc<Shared>>) -> &'static str {
+    shared.settings.read().language.current()
 }
 
 /// The desktop picture, for the panel's liquid-glass backdrop. Empty when unavailable.
@@ -260,6 +270,9 @@ fn set_settings(app: AppHandle, shared: tauri::State<'_, Arc<Shared>>, patch: se
     if before.appearance != next.appearance {
         apply_appearance(&app, next.appearance);
     }
+    if before.language != next.language {
+        let _ = app.emit("haffa://language", next.language.current());
+    }
     Ok(next)
 }
 
@@ -308,7 +321,7 @@ struct ImportDone {
 /// Adds exported actions and app profiles, except shell commands and the like: those come back
 /// for the user to confirm.
 #[tauri::command]
-fn import_actions(shared: tauri::State<'_, Arc<Shared>>, json: String) -> Result<ImportDone, String> {
+fn import_actions(shared: tauri::State<'_, Arc<Shared>>, json: String) -> Result<ImportDone, &'static str> {
     update(&shared, |s| s.import_actions(&json).map(|result| ImportDone { result, settings: s.clone() }))
 }
 
@@ -488,6 +501,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_state,
             get_levels,
+            get_language,
             wallpaper,
             placement,
             set_settings,

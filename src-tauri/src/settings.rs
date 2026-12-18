@@ -1,4 +1,5 @@
 use crate::custom::CustomAction;
+use crate::lang::Language;
 use crate::profiles::Profile;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -184,6 +185,7 @@ pub struct Settings {
     pub external_monitors: bool,
     pub appearance: Appearance,
     pub backdrop: Backdrop,
+    pub language: Language,
     pub open_at_login: bool,
     pub magic_mouse: bool,
     /// Two-finger swipes on the top strip of a window.
@@ -249,6 +251,7 @@ impl Default for Settings {
             external_monitors: true,
             appearance: Appearance::Dark,
             backdrop: Backdrop::Haffa,
+            language: Language::System,
             open_at_login: false,
             magic_mouse: false,
             window_gestures: true,
@@ -534,13 +537,14 @@ mod tests {
         assert_eq!(s.corners.all(), [CornerAction::MissionControl, CornerAction::Mute, CornerAction::Off, CornerAction::LockScreen]);
         assert!(s.custom_actions.is_empty() && !s.allow_shell);
 
-        // On disk: the version and the three new settings, and every old value as it was.
+        // On disk: the version and the four new settings, and every old value as it was.
         let mut after: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let o = after.as_object_mut().unwrap();
         assert_eq!(o.remove("schemaVersion"), Some(3.into()));
         assert_eq!(o.remove("profiles"), Some(serde_json::json!([])));
         assert_eq!(o.remove("customActions"), Some(serde_json::json!([])));
         assert_eq!(o.remove("allowShell"), Some(false.into()));
+        assert_eq!(o.remove("language"), Some("system".into()));
         let near = |v: &serde_json::Value| v.as_f64().map(|f| (f * 1000.0).round());
         for (k, old) in serde_json::from_str::<serde_json::Value>(SLICE_2).unwrap().as_object().unwrap() {
             let new = o.remove(k).unwrap();
@@ -705,5 +709,26 @@ mod tests {
         // "Nothing" and "same as everywhere" stay different things.
         assert_eq!(p.corners.all(), [Some(CornerAction::LockScreen), Some(CornerAction::Off), Some(CornerAction::Off), None]);
         assert_eq!(Settings::parse(after.as_bytes()).unwrap().0.profiles, s.profiles);
+    }
+
+    #[test]
+    fn the_language_is_kept_and_an_unknown_one_changes_nothing_else() {
+        assert_eq!(Settings::default().language, Language::System);
+        let s = Settings::default().patched(&serde_json::json!({ "language": "ar" })).unwrap();
+        assert_eq!(s.language, Language::Arabic);
+        let (back, rewrite) = Settings::parse(&serde_json::to_vec(&s).unwrap()).unwrap();
+        assert_eq!((back.language, rewrite), (Language::Arabic, false));
+
+        // From a version with more languages, or from before there was a choice.
+        for json in [r#"{"schemaVersion":3,"swapSides":true,"language":"tlh"}"#, r#"{"schemaVersion":3,"swapSides":true}"#] {
+            let (s, _) = Settings::parse(json.as_bytes()).unwrap();
+            assert_eq!((s.language, s.swap_sides), (Language::System, true));
+        }
+    }
+
+    #[test]
+    fn haffas_backdrop_keeps_the_name_settings_files_use() {
+        assert_eq!(serde_json::to_value(Backdrop::Haffa).unwrap(), "ribbons");
+        assert_eq!(serde_json::from_str::<Backdrop>("\"ribbons\"").unwrap(), Backdrop::Haffa);
     }
 }
