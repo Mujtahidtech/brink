@@ -13,6 +13,8 @@
   --accent: #ff5a1a;
   --ok: #30d158;
   --warn: #ff9f0a;
+  --bad: #b3170c;
+  --caution: #7a4600;
   --menu: rgba(250, 250, 252, 0.94);
   --shade: rgba(255, 255, 255, 0.5);
   color-scheme: light;
@@ -25,6 +27,8 @@
   --line: rgba(255, 255, 255, 0.1);
   --menu: rgba(40, 40, 46, 0.95);
   --shade: rgba(0, 0, 0, 0.35);
+  --bad: #ff8f85;
+  --caution: #ffc663;
   color-scheme: dark;
 }
 
@@ -307,6 +311,42 @@ h6 { font-size: 11px; font-weight: 700; color: var(--sub); padding: 12px 6px 6px
 .seg { display: flex; padding: 2px; border-radius: 99px; background: rgba(120, 120, 128, 0.2); }
 .seg button { font-size: 11.5px; padding: 3px 11px; border-radius: 99px; color: var(--sub); transition: all 0.2s; }
 .seg button.on { background: #fff; color: #1c1c1e; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+
+/* ---------- custom actions ---------- */
+[hidden] { display: none !important; }
+.cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.small-btn { flex: none; font-size: 11.5px; font-weight: 600; padding: 4px 11px; border-radius: 99px; background: var(--line); }
+.links { display: flex; gap: 8px; }
+.links button { flex: 1; font-size: 11.5px; font-weight: 600; border-radius: 8px; padding: 6px 8px; background: var(--line); }
+.links.buttons { margin-top: 8px; }
+.links.buttons button { font-size: 12.5px; padding: 9px; border-radius: 12px; background: var(--glass-bg); }
+.links button.primary { color: #fff; background: var(--signal); }
+.links button.danger { color: var(--bad); }
+.links button:disabled, .small-btn:disabled { opacity: 0.45; }
+#action-list:not(:empty) + #no-actions + .links { border-top: 0.5px solid var(--line); }
+.warnbox { background: rgba(255, 159, 10, 0.14); }
+.warnbox .links { margin-top: 8px; }
+.form { padding: 5px 13px; }
+.field { padding: 7px 0; }
+.field > label { display: block; font-size: 11px; font-weight: 600; color: var(--sub); margin-bottom: 4px; }
+.field input, .field textarea {
+  -webkit-user-select: text; user-select: text; cursor: text; width: 100%; font: inherit; color: var(--text);
+  background: rgba(255, 255, 255, 0.55); border: 0; border-radius: 8px; padding: 6px 9px; box-shadow: inset 0 0 0 0.5px var(--faint);
+}
+.field textarea, .stripped pre { display: block; font: 11px/1.45 ui-monospace, "SF Mono", Menlo, monospace; resize: none; }
+:root[data-theme="dark"] .field input, :root[data-theme="dark"] .field textarea { background: rgba(255, 255, 255, 0.1); }
+.field :is(input, textarea, select):focus-visible, .combo button:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.select.wide select { width: 100%; border-radius: 8px; padding: 6px 24px 6px 9px; }
+.field p { font-size: 11px; line-height: 1.35; margin-top: 5px; color: var(--sub); }
+.field p.error { color: var(--bad); font-weight: 600; }
+.field p.warning { color: var(--caution); }
+.combo { display: flex; gap: 5px; }
+.combo button { width: 30px; height: 28px; border-radius: 8px; background: var(--line); }
+.combo button.on { color: #fff; background: var(--signal); }
+.combo #record-btn { flex: 1; width: auto; font-size: 12px; font-weight: 600; }
+.stripped { margin-top: 8px; padding: 8px; border-radius: 8px; background: rgba(255, 159, 10, 0.14); }
+.stripped b { font-size: 12px; }
+.stripped pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 7px; }
 
 /* ---------- setup guide ---------- */
 .guide { padding: 4px 14px; margin-bottom: 8px; border-radius: 14px; background: var(--glass-bg); }
